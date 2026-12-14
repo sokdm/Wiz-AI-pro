@@ -1,5 +1,6 @@
 const TriviaPlayer = require('../models/TriviaPlayer');
 const engine = require('./trivia-engine');
+const { handleJetfightCommand } = require('./jetfight-command');
 
 function publicBaseUrl() {
   const configured = process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL;
@@ -39,6 +40,15 @@ function registerTriviaCommand({ registerCommand, getGroupMetadata, isAdmin }) {
   registerCommand('game', async (sock, msg, args, user) => {
     try {
       const action = String(args[0] || 'help').toLowerCase();
+      if (action === 'jetfight') {
+        return handleJetfightCommand({
+          sock,
+          msg,
+          args: args.slice(1),
+          user,
+          getGroupMetadata
+        });
+      }
       const remoteJid = msg.key.remoteJid;
       const hostJid = senderJid(msg);
 
@@ -48,6 +58,7 @@ function registerTriviaCommand({ registerCommand, getGroupMetadata, isAdmin }) {
           '',
           '`.game trivia` — create a game in this group.',
           '`.game join CODE` — get your private player dashboard link.',
+          '`.game jetfight help` — open Jetfight Arena instructions.',
           '`.game host` — resend the current host dashboard link.',
           '`.game status` — check the active game.',
           '`.game leaderboard` — view this group’s all-time standings.',

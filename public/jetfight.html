@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Jetfight Arena — WIZ AI PRO</title>
+  <link rel="stylesheet" href="jetfight.css">
+  <script src="/vendor/phaser/phaser.min.js" defer></script>
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="jetfight-map.js" defer></script>
+  <script src="jetfight-game.js" defer></script>
+  <script src="jetfight.js" defer></script>
+</head>
+<body>
+  <div class="grid-glow grid-glow-one" aria-hidden="true"></div>
+  <div class="grid-glow grid-glow-two" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="WIZ AI PRO home">
+      <span class="brand-mark">W</span><span>WIZ <b>ARCADE</b></span>
+    </a>
+    <div class="connection"><span id="connectionDot" class="connection-dot"></span><span id="connectionLabel">Checking room…</span></div>
+  </header>
+
+  <main class="shell">
+    <section id="gate" class="gate">
+      <div class="eyebrow"><span></span> MULTIPLAYER FLIGHT DECK</div>
+      <h1>JETFIGHT <em>ARENA</em></h1>
+      <p class="lead">Choose your pilot, ready up with your crew, and prepare for the Neon Hangar.</p>
+      <div class="gate-card">
+        <div class="gate-symbol" aria-hidden="true">✦</div>
+        <div>
+          <h2 id="gateTitle">Join through WhatsApp</h2>
+          <p id="gateDescription">Run <code>.game jetfight</code> to host or <code>.game jetfight join ROOM_CODE</code> in your group. WIZ sends your private lobby link.</p>
+          <div id="gateRoomRow" class="room-code-row" hidden><span>ROOM CODE</span><strong id="gateRoomCode"></strong></div>
+        </div>
+      </div>
+      <p id="gateError" class="error-message" role="alert" hidden></p>
+      <p class="gate-footnote">Private invitation required · 2–12 pilots · Neon Hangar.</p>
+    </section>
+
+    <section id="lobby" class="lobby hidden" aria-live="polite">
+      <div class="hero-row">
+        <div>
+          <div class="eyebrow"><span></span> PILOT ASSEMBLY</div>
+          <h1>JETFIGHT <em>ARENA</em></h1>
+          <p class="lead">A squad is forming. Pick your look and get cleared for launch.</p>
+        </div>
+        <div class="room-chip"><span>ROOM</span><strong id="roomCode"></strong></div>
+      </div>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <div class="lobby-grid">
+        <section class="panel roster-panel">
+          <div class="panel-heading">
+            <div><p class="kicker">SQUAD ROSTER</p><h2>Flight crew</h2></div>
+            <span id="playerCount" class="count-pill">0 / 12</span>
+          </div>
+          <div class="arena-card">
+            <div class="arena-art" aria-hidden="true"><span class="planet"></span><span class="hangar-line"></span><span class="arena-star star-one">✦</span><span class="arena-star star-two">✧</span></div>
+            <div><span class="kicker">SELECTED ARENA</span><strong id="arenaName">Neon Hangar</strong><small>Energy-tag · One arena</small></div>
+          </div>
+          <div id="players" class="player-list"></div>
+          <p class="roster-note">Invited pilots appear here before they open their private link.</p>
+        </section>
+
+        <section class="panel pilot-panel">
+          <div class="panel-heading">
+            <div><p class="kicker">PILOT LOADOUT</p><h2>Choose a character</h2></div>
+            <span class="selection-spark" aria-hidden="true">✦</span>
+          </div>
+          <p class="panel-copy">Your choice is saved to this lobby and shared with the flight crew.</p>
+          <div id="characters" class="character-grid">
+            <button type="button" class="character-card" data-character="Nova" aria-pressed="false">
+              <span class="character-art nova" aria-hidden="true"><span>✦</span></span><strong>Nova</strong><small>Starlight pilot</small>
+            </button>
+            <button type="button" class="character-card" data-character="Bolt" aria-pressed="false">
+              <span class="character-art bolt" aria-hidden="true"><span>ϟ</span></span><strong>Bolt</strong><small>Voltage ace</small>
+            </button>
+            <button type="button" class="character-card" data-character="Aero" aria-pressed="false">
+              <span class="character-art aero" aria-hidden="true"><span>➤</span></span><strong>Aero</strong><small>Cloud runner</small>
+            </button>
+            <button type="button" class="character-card" data-character="Pixel" aria-pressed="false">
+              <span class="character-art pixel" aria-hidden="true"><span>▦</span></span><strong>Pixel</strong><small>Arcade rebel</small>
+            </button>
+          </div>
+          <label class="cosmetic-picker" for="cosmeticSelect">Pilot cosmetic
+            <select id="cosmeticSelect" disabled><option value="standard">Standard suit</option></select>
+          </label>
+          <div class="readiness-card">
+            <div><span id="readinessDot" class="readiness-dot"></span><div><strong id="readinessTitle">Not ready</strong><small id="readinessHint">Choose a character, then signal your readiness.</small></div></div>
+            <button id="readyButton" class="button button-ready" type="button">Ready up</button>
+          </div>
+          <div id="hostControls" class="host-controls hidden">
+            <div class="host-heading"><span class="kicker">HOST CONTROLS</span><span id="lobbyStatus" class="status-pill">WAITING</span></div>
+            <div class="match-settings-form">
+              <label>Maximum pilots<select id="settingMaxPlayers"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option value="12" selected>12</option></select></label>
+              <label>Round length<select id="settingDuration"><option value="60">1 minute</option><option value="120" selected>2 minutes</option><option value="180">3 minutes</option><option value="240">4 minutes</option><option value="300">5 minutes</option></select></label>
+              <label>Tag target<select id="settingScoreTarget"><option>1</option><option>3</option><option value="5" selected>5</option><option>10</option><option>15</option><option>20</option></select></label>
+              <button id="saveSettingsButton" class="button button-ready" type="button">Save match settings</button>
+            </div>
+            <button id="startButton" class="button button-launch" type="button" disabled>Start match <span>↗</span></button>
+            <p class="settings-footnote">At least 2 joined pilots must be ready. Starting launches the match after a three-second countdown.</p>
+          </div>
+          <button id="leaveButton" class="text-button" type="button">Leave lobby</button>
+        </section>
+      </div>
+
+      <section class="progress-grid" aria-label="Pilot progression">
+        <div class="panel progress-panel">
+          <div class="panel-heading"><div><p class="kicker">PILOT PROFILE</p><h2>Your progress</h2></div><span id="profileLevel" class="count-pill">LEVEL 1</span></div>
+          <div class="profile-stats">
+            <div><strong id="profileXp">0</strong><span>XP</span></div>
+            <div><strong id="profileWins">0</strong><span>WINS</span></div>
+            <div><strong id="profileTags">0</strong><span>TAGS</span></div>
+            <div><strong id="profileMatches">0</strong><span>MATCHES</span></div>
+          </div>
+          <div><span class="kicker">ACHIEVEMENTS</span><div id="profileAchievements" class="achievement-list"></div></div>
+          <div><span class="kicker">RECENT MATCHES</span><div id="profileHistory" class="profile-history"></div></div>
+        </div>
+        <div class="panel progress-panel">
+          <div class="panel-heading"><div><p class="kicker">GROUP FLIGHT LOG</p><h2>Leaderboard</h2></div><span class="count-pill">THIS GROUP</span></div>
+          <ol id="groupLeaderboard" class="leaderboard-list"></ol>
+        </div>
+      </section>
+
+      <div class="keyboard-guide">
+        <span class="kicker">DESKTOP FLIGHT DECK</span>
+        <p><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> move · <kbd>Space</kbd> jump · <kbd>W</kbd>/<kbd>↑</kbd> jetpack · <kbd>Shift</kbd> boost · <kbd>J</kbd>/<kbd>Z</kbd> energy tag</p>
+      </div>
+
+      <section id="matchReadyPanel" class="panel launch-panel hidden">
+        <div class="launch-icon" aria-hidden="true">✦</div>
+        <p class="kicker">LOBBY VALIDATED</p>
+        <h2>Flight crew assembled</h2>
+        <p>This lobby passed its earlier readiness check. The host can start the match when the crew is ready.</p>
+      </section>
+      <footer class="page-footer"><span>Securely verified through WhatsApp</span><span>·</span><span>JETFIGHT ARENA foundation</span></footer>
+    </section>
+
+    <section id="gameScreen" class="game-screen hidden" aria-label="Jetfight Arena match">
+      <div class="game-toolbar">
+        <div class="game-pilot">
+          <span id="gamePilotGlyph" class="game-pilot-glyph">✦</span>
+          <div><strong id="gamePlayerName">Pilot</strong><small><span id="gameCharacterName">Nova</span> · <span id="gameOwnScore">0 tags</span></small></div>
+        </div>
+        <div class="game-timer-wrap"><span id="gamePhaseLabel">COUNTDOWN</span><strong id="gameTimer">00:00</strong></div>
+        <div class="game-connection"><span id="gameConnectionDot" class="connection-dot offline"></span><span id="gameConnectionLabel">Connecting</span></div>
+        <button id="gameSettingsButton" class="game-settings-button" type="button" aria-expanded="false">Settings</button>
+      </div>
+
+      <div class="game-stage">
+        <div id="jetfightCanvas" class="game-canvas"></div>
+        <div class="game-stage-title"><span>NEON HANGAR</span><span id="gameRoomCode"></span></div>
+        <div id="countdownOverlay" class="countdown-overlay hidden">
+          <span>GET READY</span><strong id="countdownValue">3</strong><small>Match begins soon</small>
+        </div>
+        <div id="gameEventNotice" class="game-event-notice" hidden></div>
+        <aside class="game-standings">
+          <h2>STANDINGS</h2>
+          <ol id="gameStandings"></ol>
+        </aside>
+        <div id="gameHostPlayers" class="game-host-players hidden"></div>
+        <div id="resultsOverlay" class="results-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultsTitle">
+          <div class="results-card">
+            <span class="kicker">MATCH COMPLETE</span>
+            <h2 id="resultsTitle">Flight crew results</h2>
+            <ol id="gameResults"></ol>
+            <p id="resultsProgress" class="results-progress"></p>
+            <button id="replayButton" class="button button-launch hidden" type="button">Open another round</button>
+            <button id="resultsExitButton" class="button button-launch" type="button">Return to WIZ</button>
+          </div>
+        </div>
+        <div id="gameSettingsPanel" class="game-settings-panel hidden">
+          <div class="game-settings-heading"><strong>Game settings</strong><button id="gameSettingsClose" type="button" aria-label="Close settings">×</button></div>
+          <label for="graphicsQuality">Graphics quality</label>
+          <select id="graphicsQuality"><option value="balanced">Balanced</option><option value="lite">Lite</option></select>
+          <p>Settings affect local visual effects only. The shared match continues while this panel is open.</p>
+          <div class="settings-controls"><kbd>A</kbd>/<kbd>D</kbd> or arrows move · <kbd>Space</kbd> jump · <kbd>W</kbd>/<kbd>↑</kbd> fly · <kbd>Shift</kbd> boost · <kbd>J</kbd>/<kbd>Z</kbd> tag</div>
+        </div>
+        <div id="touchControls" class="touch-controls" aria-label="Touch controls">
+          <div class="touch-direction-group">
+            <button type="button" data-control="left" aria-label="Move left">◀</button>
+            <button type="button" data-control="right" aria-label="Move right">▶</button>
+            <button type="button" data-control="jump" aria-label="Jump">JUMP</button>
+          </div>
+          <div class="touch-action-group">
+            <button type="button" data-control="thrust" aria-label="Jetpack flight">FLY</button>
+            <button type="button" data-control="boost" aria-label="Energy boost">BOOST</button>
+            <button type="button" data-control="tag" aria-label="Energy tag">TAG</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-bottom-bar">
+        <div class="fuel-meter"><div class="meter-copy"><span>JETPACK FUEL</span><strong id="fuelValue">100%</strong></div><div class="meter-track"><span id="fuelFill"></span></div></div>
+        <div class="boost-meter"><span>BOOST</span><strong id="boostValue">READY</strong></div>
+        <div class="boost-meter"><span>PULSE</span><strong id="tagValue">READY</strong></div>
+        <div class="game-help-desktop">A/D move · Space jump · W fly · Shift boost · J tag</div>
+        <button id="gameLeaveButton" class="text-button" type="button">Leave match</button>
+      </div>
+
+    </section>
+  </main>
+</body>
+</html>

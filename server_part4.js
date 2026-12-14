@@ -348,7 +348,8 @@ app.get('/healthz', (req, res) => {
 
 const PORT = process.env.PORT || 8090;
 const httpServer = http.createServer(app);
-require('./services/trivia-platform').initializeTriviaPlatform(app, httpServer);
+const realtimeServer = require('./services/trivia-platform').initializeTriviaPlatform(app, httpServer);
+require('./services/jetfight-platform').initializeJetfightPlatform(app, realtimeServer);
 
 httpServer.listen(PORT, () => {
   console.log(`
