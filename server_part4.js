@@ -4,6 +4,9 @@ const User = require('./models/User');
 const { commands } = require('./commands');
 const jwt = require('jsonwebtoken');
 const axios = require('axios');
+const fs = require('fs-extra');
+const path = require('path');
+const reconnectingUsers = new Set();
 
 // ==================== AUTH ROUTES ====================
 
@@ -89,7 +92,7 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
 app.post('/api/whatsapp/pair', authMiddleware, async (req, res) => {
   try {
     const { phoneNumber } = req.body;
-    if (!phoneNumber || phoneNumber.length < 10) {
+    if (typeof phoneNumber !== 'string' || phoneNumber.length < 10) {
       return res.status(400).json({ error: 'Valid phone number required' });
     }
     await createWhatsAppSession(req.user._id, phoneNumber, res);
@@ -101,41 +104,94 @@ app.post('/api/whatsapp/pair', authMiddleware, async (req, res) => {
 app.get('/api/whatsapp/status/:sessionId', authMiddleware, async (req, res) => {
   try {
     const { sessionId } = req.params;
+    if (req.user.whatsappSession?.sessionId !== sessionId) {
+      return res.status(404).json({ error: 'WhatsApp session not found' });
+    }
     const session = activeSessions.get(sessionId);
-    if (!session) {
-      const user = await User.findById(req.user._id);
-      return res.json({
-        status: user.whatsappSession?.connected ? 'connected' : 'disconnected',
-        connected: user.whatsappSession?.connected || false,
-        phone: user.whatsappSession?.phone
-      });
+    if (session && String(session.userId) !== String(req.user._id)) {
+      return res.status(404).json({ error: 'WhatsApp session not found' });
     }
     res.json({
-      status: session.status,
-      phone: session.phoneNumber,
-      pairingCode: session.pairingCode,
-      qrCode: session.qrCode,
-      connected: session.status === 'connected'
+      status: session?.status || 'disconnected',
+      phone: session?.phoneNumber || req.user.whatsappSession?.phone,
+      pairingCode: session?.pairingCode || null,
+      qrCode: session?.qrCode || null,
+      connected: session?.status === 'connected',
+      hasSession: true
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+app.post('/api/whatsapp/reconnect', authMiddleware, async (req, res) => {
+  const userId = String(req.user._id);
+  const sessionId = req.user.whatsappSession?.sessionId;
+  const phoneNumber = req.user.whatsappSession?.phone;
+  const expectedPrefix = `wiz_${userId}_`;
+  if (typeof sessionId !== 'string' || !sessionId.startsWith(expectedPrefix) ||
+      !/^\d+$/.test(sessionId.slice(expectedPrefix.length))) {
+    return res.status(409).json({ error: 'No saved WhatsApp session is available. Link a device first.' });
+  }
+
+  const existingSession = activeSessions.get(sessionId);
+  if (existingSession && String(existingSession.userId) !== userId) {
+    return res.status(404).json({ error: 'WhatsApp session not found' });
+  }
+  if (existingSession && ['connected', 'connecting', 'qr_ready'].includes(existingSession.status)) {
+    return res.json({ sessionId, status: existingSession.status, message: 'WhatsApp session is already active.' });
+  }
+  if (reconnectingUsers.has(userId)) {
+    return res.status(202).json({ sessionId, status: 'connecting', message: 'WhatsApp reconnection is already starting.' });
+  }
+
+  const sessionsRoot = path.resolve(__dirname, 'sessions');
+  const sessionDir = path.resolve(sessionsRoot, sessionId);
+  const relativePath = path.relative(sessionsRoot, sessionDir);
+  if (!relativePath || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) {
+    return res.status(400).json({ error: 'Invalid saved WhatsApp session' });
+  }
+
+  reconnectingUsers.add(userId);
+  try {
+    const directoryExists = await fs.pathExists(sessionDir);
+    if (!directoryExists || !(await fs.stat(sessionDir)).isDirectory()) {
+      return res.status(409).json({ error: 'Saved WhatsApp credentials are unavailable. Link your device again.' });
+    }
+
+    await createWhatsAppSession(req.user._id, phoneNumber, null, true, sessionDir);
+    return res.status(202).json({
+      sessionId,
+      status: 'connecting',
+      message: 'Reconnecting to your saved WhatsApp session.'
+    });
+  } catch (err) {
+    console.error(`[${sessionId}] WhatsApp reconnect failed:`, err.message);
+    return res.status(500).json({ error: 'Could not reconnect to the saved WhatsApp session.' });
+  } finally {
+    reconnectingUsers.delete(userId);
+  }
+});
+
 app.post('/api/whatsapp/disconnect', authMiddleware, async (req, res) => {
   try {
-    const session = activeSessions.get(req.user.whatsappSession?.sessionId);
-    if (session) {
-      try {
-        await session.sock.logout();
-      } catch (e) {}
-      activeSessions.delete(req.user.whatsappSession.sessionId);
+    const sessionId = req.user.whatsappSession?.sessionId;
+    const session = sessionId ? activeSessions.get(sessionId) : null;
+    if (session && String(session.userId) !== String(req.user._id)) {
+      return res.status(404).json({ error: 'WhatsApp session not found' });
     }
-    await User.findByIdAndUpdate(req.user._id, {
-      'whatsappSession.connected': false,
-      'whatsappSession.sessionId': null
+    if (session) {
+      session.manualDisconnect = true;
+      session.status = 'disconnected';
+      session.stopHeartbeat?.();
+      session.sock.end();
+      activeSessions.delete(sessionId);
+    }
+    await User.findByIdAndUpdate(req.user._id, { 'whatsappSession.connected': false });
+    res.json({
+      message: 'WhatsApp paused. Your dashboard login and saved device credentials are unchanged.',
+      sessionId: sessionId || null
     });
-    res.json({ message: 'Disconnected successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

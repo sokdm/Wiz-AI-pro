@@ -106,6 +106,13 @@ function setupMessageHandler(sock, sessionId, userId) {
     }
   }, 60000);
 
+  sock.ev.on('connection.update', update => {
+    if (update.connection === 'close') {
+      clearInterval(keepAliveInterval);
+      clearInterval(heartbeatInterval);
+    }
+  });
+
   sock.ev.on('messages.upsert', async (m) => {
     const msg = m.messages[0];
     if (!msg) return;

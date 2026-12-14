@@ -1,233 +1,226 @@
 const API_URL = '/api';
 let currentToken = localStorage.getItem('wizToken');
 let currentUser = null;
-let statusCheckInterval = null;
 let currentSessionId = null;
+let statusCheckInterval = null;
 let countdownInterval = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    initParticles();
-    initScrollAnimations();
-    initCounters();
-    
-    if (currentToken) {
-        loadUser();
-    } else {
-        loadCommands();
-    }
-    
     setupNavigation();
     setupCommandCategories();
+    setupAutoReplyToggle();
+    if (currentToken) loadUser();
+    else loadCommands();
 });
 
+async function apiRequest(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+    let data;
+    try {
+        data = await response.json();
+    } catch (error) {
+        throw new Error('The server returned an invalid response.');
+    }
+    if (response.status === 401 && currentToken) {
+        logout();
+        throw new Error('Your session expired. Please sign in again.');
+    }
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+    return data;
+}
+
 function setupNavigation() {
-    document.querySelectorAll('.sidebar-link').forEach(link => {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            const page = link.dataset.page;
-            showPage(page);
-            document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
-            link.classList.add('active');
+    document.querySelectorAll('.sidebar-link[data-page]').forEach(link => {
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            showPage(link.dataset.page);
         });
     });
 }
 
 function setupCommandCategories() {
-    document.querySelectorAll('.cat-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            filterCommands(btn.dataset.cat);
+    document.querySelectorAll('.cat-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            document.querySelectorAll('.cat-btn').forEach(item => item.classList.remove('active'));
+            button.classList.add('active');
+            filterCommands(button.dataset.cat);
         });
     });
 }
 
-function initParticles() {
-    const container = document.getElementById('particles');
-    if (!container) return;
-    for (let i = 0; i < 30; i++) {
-        const particle = document.createElement('div');
-        particle.style.cssText = `
-            position: absolute;
-            width: ${Math.random() * 3 + 1}px;
-            height: ${Math.random() * 3 + 1}px;
-            background: rgba(138,43,226,${Math.random() * 0.5});
-            border-radius: 50%;
-            left: ${Math.random() * 100}%;
-            top: ${Math.random() * 100}%;
-            animation: float ${Math.random() * 10 + 5}s infinite;
-        `;
-        container.appendChild(particle);
-    }
-}
-
-function initScrollAnimations() {
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) entry.target.classList.add('animate');
-        });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('.animate-on-scroll').forEach(el => observer.observe(el));
-}
-
-function initCounters() {
-    document.querySelectorAll('.stat-number').forEach(counter => {
-        const target = parseInt(counter.dataset.count);
-        let current = 0;
-        const timer = setInterval(() => {
-            current += target / 50;
-            if (current >= target) {
-                counter.textContent = target + (counter.textContent.includes('%') ? '%' : '+');
-                clearInterval(timer);
-            } else {
-                counter.textContent = Math.floor(current);
-            }
-        }, 30);
+function setupAutoReplyToggle() {
+    const overviewToggle = document.getElementById('overviewAutoReplyToggle');
+    const settingsToggle = document.getElementById('settingAutoReply');
+    overviewToggle?.addEventListener('change', () => {
+        if (settingsToggle) settingsToggle.checked = overviewToggle.checked;
+        updateAutoReplyLabel(overviewToggle.checked);
+        saveSettings();
+    });
+    settingsToggle?.addEventListener('change', () => {
+        if (overviewToggle) overviewToggle.checked = settingsToggle.checked;
+        updateAutoReplyLabel(settingsToggle.checked);
     });
 }
 
-// Auth
+function showToast(message, type = '') {
+    const region = document.getElementById('toastRegion');
+    if (!region) return;
+    const toast = document.createElement('div');
+    toast.className = `toast${type ? ` ${type}` : ''}`;
+    toast.textContent = message;
+    region.appendChild(toast);
+    window.setTimeout(() => toast.remove(), 4500);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
+
 function showLogin() {
     closeModals();
-    const modal = document.getElementById('loginModal');
-    if (modal) modal.classList.remove('hidden');
+    document.getElementById('loginModal')?.classList.remove('hidden');
 }
 
 function showRegister() {
     closeModals();
-    const modal = document.getElementById('registerModal');
-    if (modal) modal.classList.remove('hidden');
+    document.getElementById('registerModal')?.classList.remove('hidden');
 }
 
 function closeModals() {
-    document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+    document.querySelectorAll('.modal').forEach(modal => modal.classList.add('hidden'));
 }
 
-async function handleLogin(e) {
-    e.preventDefault();
-    const username = document.getElementById('loginUsername')?.value;
+async function handleLogin(event) {
+    event.preventDefault();
+    const username = document.getElementById('loginUsername')?.value.trim();
     const password = document.getElementById('loginPassword')?.value;
-    
-    if (!username || !password) {
-        alert('Please enter username and password');
-        return;
-    }
-    
+    if (!username || !password) return showToast('Enter your username and password.', 'error');
+
     try {
-        const res = await fetch(`${API_URL}/auth/login`, {
+        const data = await apiRequest('/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password })
         });
-        
-        const data = await res.json();
-        if (data.error) {
-            alert(data.error);
-            return;
-        }
-        
-        currentToken = data.token;
-        localStorage.setItem('wizToken', currentToken);
-        currentUser = data.user;
+        setAuthenticatedUser(data.token, data.user);
         closeModals();
         showDashboard();
-    } catch (err) {
-        alert('Login failed: ' + err.message);
+        await loadWhatsAppStatus();
+    } catch (error) {
+        showToast(`Login failed: ${error.message}`, 'error');
     }
 }
 
-async function handleRegister(e) {
-    e.preventDefault();
-    const username = document.getElementById('regUsername')?.value;
-    const email = document.getElementById('regEmail')?.value;
+async function handleRegister(event) {
+    event.preventDefault();
+    const username = document.getElementById('regUsername')?.value.trim();
+    const email = document.getElementById('regEmail')?.value.trim();
     const password = document.getElementById('regPassword')?.value;
-    
-    if (!username || !email || !password) {
-        alert('Please fill all fields');
-        return;
-    }
-    
+    if (!username || !email || !password) return showToast('Complete all fields to create your account.', 'error');
+
     try {
-        const res = await fetch(`${API_URL}/auth/register`, {
+        const data = await apiRequest('/auth/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, email, password })
         });
-        
-        const data = await res.json();
-        if (data.error) {
-            alert(data.error);
-            return;
-        }
-        
-        currentToken = data.token;
-        localStorage.setItem('wizToken', currentToken);
-        currentUser = data.user;
+        setAuthenticatedUser(data.token, data.user);
         closeModals();
         showDashboard();
-    } catch (err) {
-        alert('Registration failed: ' + err.message);
+        await loadUser();
+    } catch (error) {
+        showToast(`Registration failed: ${error.message}`, 'error');
     }
+}
+
+function setAuthenticatedUser(token, user) {
+    currentToken = token;
+    currentUser = user;
+    localStorage.setItem('wizToken', token);
 }
 
 async function loadUser() {
     try {
-        const res = await fetch(`${API_URL}/auth/me`, {
-            headers: { 'Authorization': `Bearer ${currentToken}` }
-        });
-        const data = await res.json();
+        const data = await apiRequest('/auth/me');
         currentUser = data.user;
-    } catch (err) {
-        logout();
+        showDashboard();
+        await loadWhatsAppStatus();
+    } catch (error) {
+        if (currentToken) showToast(`Could not load your workspace: ${error.message}`, 'error');
     }
 }
 
 function logout() {
     currentToken = null;
     currentUser = null;
+    currentSessionId = null;
     localStorage.removeItem('wizToken');
-    location.reload();
+    window.location.reload();
 }
 
-// Dashboard
 function showDashboard() {
-    document.getElementById('hero')?.classList.add('hidden');
-    document.getElementById('features')?.classList.add('hidden');
-    document.getElementById('commands')?.classList.add('hidden');
+    document.getElementById('landing')?.classList.add('hidden');
+    document.getElementById('siteFooter')?.classList.add('hidden');
     document.getElementById('dashboard')?.classList.remove('hidden');
     document.getElementById('navActions')?.classList.add('hidden');
+    document.getElementById('navLinks')?.classList.add('hidden');
     document.getElementById('navUser')?.classList.remove('hidden');
-    document.getElementById('userName').textContent = currentUser?.username || 'User';
-    
+
+    const username = currentUser?.username || 'User';
+    const initials = username.charAt(0).toUpperCase();
+    const userName = document.getElementById('userName');
+    const topbarName = document.getElementById('topbarName');
+    const topbarAvatar = document.getElementById('topbarAvatar');
+    const welcomeName = document.getElementById('welcomeName');
+    const profileAvatar = document.getElementById('profileAvatar');
+    if (userName) userName.textContent = username;
+    if (topbarName) topbarName.textContent = username;
+    if (topbarAvatar) topbarAvatar.textContent = initials;
+    if (welcomeName) welcomeName.textContent = username;
+    if (profileAvatar) profileAvatar.textContent = initials;
+
     showPage('overview');
-    loadDashboardData();
+    loadProfile();
+    loadSavedSettings();
 }
 
 function showPage(page) {
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    const selectedPage = document.getElementById(`page-${page}`);
-    if (selectedPage) selectedPage.classList.add('active');
-    
-    document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
-    const activeLink = document.querySelector(`.sidebar-link[data-page="${page}"]`);
-    if (activeLink) activeLink.classList.add('active');
-    
+    document.querySelectorAll('.page').forEach(section => section.classList.remove('active'));
+    document.getElementById(`page-${page}`)?.classList.add('active');
+    document.querySelectorAll('.sidebar-link[data-page]').forEach(link => {
+        link.classList.toggle('active', link.dataset.page === page);
+    });
+    const titles = {
+        overview: 'Overview', whatsapp: 'WhatsApp', commands: 'Commands',
+        settings: 'AI & settings', servers: 'Servers', profile: 'Profile'
+    };
+    const topbarPage = document.getElementById('topbarPage');
+    if (topbarPage) topbarPage.textContent = titles[page] || 'Workspace';
+
+    if (!currentToken) return;
     if (page === 'commands') loadDashboardCommands();
     if (page === 'servers') loadServers();
     if (page === 'settings') loadSavedSettings();
     if (page === 'overview') loadDashboardData();
+    if (page === 'whatsapp') loadWhatsAppStatus();
     if (page === 'profile') loadProfile();
 }
 
 function loadProfile() {
-    const profileName = document.getElementById('profileName');
-    const profileEmail = document.getElementById('profileEmail');
-    const profilePlan = document.getElementById('profilePlan');
-    const profileServer = document.getElementById('profileServer');
-    if (profileName) profileName.textContent = currentUser?.username || 'User';
-    if (profileEmail) profileEmail.textContent = currentUser?.email || '';
-    if (profilePlan) profilePlan.textContent = currentUser?.subscription?.plan || 'free';
-    if (profileServer) profileServer.textContent = currentUser?.serverSelection?.serverId || 'server-one';
+    const values = {
+        profileName: currentUser?.username || 'User',
+        profileEmail: currentUser?.email || '',
+        profilePlan: currentUser?.subscription?.plan || 'free',
+        profileServer: (currentUser?.serverSelection?.serverId || 'server-one').replace('-', ' ').toUpperCase()
+    };
+    Object.entries(values).forEach(([id, value]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    });
 }
 
 function loadSavedSettings() {
@@ -237,6 +230,7 @@ function loadSavedSettings() {
         if (element) element.checked = Boolean(value);
     };
     setChecked('settingAutoReply', settings.autoReply);
+    setChecked('overviewAutoReplyToggle', settings.autoReply);
     setChecked('settingWelcome', settings.welcomeMessage);
     setChecked('settingAiMode', settings.aiMode);
     setChecked('settingAutoRead', settings.autoRead);
@@ -248,281 +242,335 @@ function loadSavedSettings() {
     if (instructions) instructions.value = settings.systemInstructions || '';
     const allowedChats = document.getElementById('settingAllowedChats');
     if (allowedChats) allowedChats.value = (settings.allowedChats || []).join(', ');
+    updateAutoReplyLabel(Boolean(settings.autoReply));
 }
 
 async function loadDashboardData() {
+    if (!currentToken) return;
     try {
-        const res = await fetch(`${API_URL}/dashboard/stats`, {
-            headers: { 'Authorization': `Bearer ${currentToken}` }
-        });
-        const data = await res.json();
-        
-        document.getElementById('statMessages').textContent = data.stats?.messagesProcessed || 0;
-        document.getElementById('statCommands').textContent = data.stats?.commandsUsed || 0;
-        document.getElementById('statGroups').textContent = data.stats?.groupsManaged || 0;
-        document.getElementById('statUptime').textContent = Math.floor((data.uptime || 0) / 3600) + 'h';
-        
-        if (currentUser?.whatsappSession?.connected) updateConnectionUI(true);
-    } catch (err) {
-        console.error('Failed to load dashboard data:', err);
+        const data = await apiRequest('/dashboard/stats');
+        const stats = data.stats || {};
+        const setText = (id, value) => {
+            const element = document.getElementById(id);
+            if (element) element.textContent = value;
+        };
+        setText('statMessages', stats.messagesProcessed || 0);
+        setText('statCommands', stats.commandsUsed || 0);
+        setText('statGroups', stats.groupsManaged || 0);
+        setText('statUptime', `${Math.floor((data.uptime || 0) / 3600)}h`);
+        const server = (currentUser?.serverSelection?.serverId || 'server-one').replace('-', ' ').toUpperCase();
+        setText('overviewServer', server);
+    } catch (error) {
+        console.error('Failed to load dashboard data:', error);
     }
 }
 
-// WhatsApp Connection - FIXED
 function updatePhoneExample() {
     const country = document.getElementById('countryCode')?.value;
     const examples = {
-        '234': 'Example: 8012345678 (without +234)',
-        '1': 'Example: 2015550123',
-        '44': 'Example: 7700900123',
-        '91': 'Example: 9876543210',
-        '27': 'Example: 831234567',
-        '254': 'Example: 712345678',
-        '233': 'Example: 201234567',
-        '255': 'Example: 712345678',
-        '256': 'Example: 712345678',
-        '20': 'Example: 1012345678',
-        '212': 'Example: 612345678',
-        '251': 'Example: 911234567',
-        'other': 'Enter full number with country code'
+        '234': 'Enter your number without +234.',
+        '1': 'Enter your number without +1.',
+        '44': 'Enter your number without +44.',
+        '91': 'Enter your number without +91.',
+        '27': 'Enter your number without +27.',
+        '254': 'Enter your number without +254.',
+        '233': 'Enter your number without +233.',
+        '255': 'Enter your number without +255.',
+        '256': 'Enter your number without +256.',
+        '20': 'Enter your number without +20.',
+        '212': 'Enter your number without +212.',
+        '251': 'Enter your number without +251.',
+        other: 'Enter the full number including its country code.'
     };
-    const el = document.getElementById('phoneExample');
-    if (el) el.textContent = examples[country] || 'Enter your phone number';
+    const example = document.getElementById('phoneExample');
+    if (example) example.textContent = examples[country] || 'Enter your phone number.';
 }
 
 async function startPairing() {
     const countryCode = document.getElementById('countryCode')?.value;
-    const phoneInput = document.getElementById('phoneInput')?.value;
-    
-    if (!phoneInput) {
-        alert('Please enter your phone number');
-        return;
+    const phoneInput = document.getElementById('phoneInput')?.value || '';
+    const digits = phoneInput.replace(/\D/g, '');
+    if (digits.length < 7) return showToast('Enter a valid phone number.', 'error');
+    const phoneNumber = countryCode === 'other' ? digits : countryCode + digits;
+    const button = document.querySelector('#connectionForm .btn');
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Starting secure pairing…';
     }
-    
-    const phoneNumber = phoneInput.trim().replace(/[^0-9]/g, '');
-    if (phoneNumber.length < 7) {
-        alert('Please enter a valid phone number');
-        return;
-    }
-    
-    let fullNumber = countryCode === 'other' ? phoneNumber : countryCode + phoneNumber;
-    
-    const btn = document.querySelector('#connectionForm .btn');
-    if (btn) {
-        btn.innerHTML = '<span>Connecting...</span>';
-        btn.disabled = true;
-    }
-    
+
     try {
-        const res = await fetch(`${API_URL}/whatsapp/pair`, {
+        const data = await apiRequest('/whatsapp/pair', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${currentToken}`
-            },
-            body: JSON.stringify({ phoneNumber: fullNumber })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber })
         });
-        
-        const data = await res.json();
-        if (data.error) {
-            alert(data.error);
-            if (btn) {
-                btn.innerHTML = '<span>🔗 Connect WhatsApp</span>';
-                btn.disabled = false;
-            }
-            return;
-        }
-        
         currentSessionId = data.sessionId;
-        
-        document.getElementById('connectionForm')?.classList.add('hidden');
-        document.getElementById('connectionResult')?.classList.remove('hidden');
-        
-        const pairingCode = document.getElementById('pairingCode');
-        const qrImage = document.getElementById('qrImage');
-        const qrLoading = document.getElementById('qrLoading');
-        const connText = document.getElementById('connectionText');
-        
-        if (pairingCode) pairingCode.textContent = '------';
-        if (qrImage) {
-            qrImage.src = '';
-            qrImage.style.display = 'none';
-        }
-        if (qrLoading) qrLoading.style.display = 'block';
-        if (connText) connText.textContent = 'Initializing connection...';
-        
+        currentUser.whatsappSession = {
+            ...(currentUser.whatsappSession || {}),
+            sessionId: data.sessionId,
+            phone: phoneNumber,
+            connected: false
+        };
+        preparePairingResult();
         startCountdown();
         startStatusCheck(data.sessionId);
-        
-    } catch (err) {
-        alert('Connection failed: ' + err.message);
-        if (btn) {
-            btn.innerHTML = '<span>🔗 Connect WhatsApp</span>';
-            btn.disabled = false;
+        updateWhatsAppStatus('connecting', false, true, phoneNumber);
+    } catch (error) {
+        showToast(`Could not start pairing: ${error.message}`, 'error');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.innerHTML = 'Generate pairing code <span>↗</span>';
         }
     }
+}
+
+function preparePairingResult() {
+    document.getElementById('connectionForm')?.classList.add('hidden');
+    document.getElementById('connectionActions')?.classList.add('hidden');
+    document.getElementById('connectionResult')?.classList.remove('hidden');
+    const code = document.getElementById('pairingCode');
+    const qr = document.getElementById('qrImage');
+    const qrLoading = document.getElementById('qrLoading');
+    const connectionText = document.getElementById('connectionText');
+    if (code) code.textContent = '········';
+    if (qr) {
+        qr.src = '';
+        qr.classList.add('hidden');
+        qr.style.display = 'none';
+    }
+    if (qrLoading) qrLoading.classList.remove('hidden');
+    if (connectionText) connectionText.textContent = 'Waiting for WhatsApp…';
+    showResultTab('code');
 }
 
 function startCountdown() {
     if (countdownInterval) clearInterval(countdownInterval);
     let seconds = 120;
-    
+    const render = () => {
+        const element = document.getElementById('countdown');
+        if (element) element.textContent = seconds > 0
+            ? `Code expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+            : 'Code may have expired. Reconnect to request another.';
+    };
+    render();
     countdownInterval = setInterval(() => {
-        seconds--;
-        const mins = Math.floor(seconds / 60);
-        const secs = seconds % 60;
-        const el = document.getElementById('countdown');
-        if (el) el.textContent = `⏱️ Code expires in: ${mins}:${secs.toString().padStart(2, '0')}`;
-        
-        if (seconds <= 0) {
-            clearInterval(countdownInterval);
-            const el = document.getElementById('countdown');
-            if (el) el.textContent = '⏱️ Code expired. Please try again.';
-        }
+        seconds -= 1;
+        render();
+        if (seconds <= 0) clearInterval(countdownInterval);
     }, 1000);
 }
 
 function startStatusCheck(sessionId) {
     if (statusCheckInterval) clearInterval(statusCheckInterval);
     let attempts = 0;
-    
     statusCheckInterval = setInterval(async () => {
-        attempts++;
-        if (attempts > 60) {
+        attempts += 1;
+        if (attempts > 90) {
             clearInterval(statusCheckInterval);
-            const el = document.getElementById('connectionText');
-            if (el) el.textContent = 'Connection timeout. Please try again.';
+            const text = document.getElementById('connectionText');
+            if (text) text.textContent = 'Still waiting. You can reconnect and check again.';
             return;
         }
-        
+
         try {
-            const res = await fetch(`${API_URL}/whatsapp/status/${sessionId}`, {
-                headers: { 'Authorization': `Bearer ${currentToken}` }
-            });
-            
-            const data = await res.json();
-            const pairingCodeEl = document.getElementById('pairingCode');
-            const qrImage = document.getElementById('qrImage');
+            const data = await apiRequest(`/whatsapp/status/${encodeURIComponent(sessionId)}`);
+            const code = document.getElementById('pairingCode');
+            const qr = document.getElementById('qrImage');
             const qrLoading = document.getElementById('qrLoading');
-            const connText = document.getElementById('connectionText');
-            
-            // Update pairing code
-            if (data.pairingCode && data.pairingCode !== '------' && pairingCodeEl && pairingCodeEl.textContent !== data.pairingCode) {
-                pairingCodeEl.textContent = data.pairingCode;
-                if (connText) connText.innerHTML = '✅ <b>Pairing code ready!</b> Enter in WhatsApp now';
+            const text = document.getElementById('connectionText');
+            if (data.pairingCode && code) {
+                code.textContent = data.pairingCode;
+                if (text) text.textContent = 'Pairing code ready. Enter it in WhatsApp.';
                 showResultTab('code');
             }
-            
-            // Update QR code - FIXED
-            if (data.qrCode && qrImage) {
-                if (qrLoading) qrLoading.style.display = 'none';
-                qrImage.src = data.qrCode;
-                qrImage.style.display = 'block';
+            if (data.qrCode && qr) {
+                qr.src = data.qrCode;
+                qr.classList.remove('hidden');
+                qr.style.display = 'block';
+                if (qrLoading) qrLoading.classList.add('hidden');
             }
-            
+            if (data.status === 'disconnected' && !data.connected) {
+                if (text && attempts > 1) text.textContent = 'Connection paused. Reconnect to try again.';
+            }
             if (data.connected) {
-                clearInterval(countdownInterval);
-                updateConnectionUI(true);
                 clearInterval(statusCheckInterval);
+                clearInterval(countdownInterval);
+                updateWhatsAppStatus('connected', true, true, data.phone);
+                showToast('WhatsApp is connected.');
             }
-            
-        } catch (err) {
-            console.error('Status check failed:', err);
+        } catch (error) {
+            console.error('WhatsApp status check failed:', error);
         }
     }, 2000);
 }
 
-function updateConnectionUI(connected) {
-    if (!connected) return;
-    
-    const statusEl = document.getElementById('connectionStatus');
-    if (statusEl) {
-        statusEl.classList.add('connected');
-        const statusText = statusEl.querySelector('.status-text');
-        const statusIcon = statusEl.querySelector('.status-icon');
-        if (statusText) statusText.innerHTML = '✅ <b>Connected to WhatsApp</b>';
-        if (statusIcon) statusIcon.textContent = '📱';
+async function loadWhatsAppStatus() {
+    const saved = currentUser?.whatsappSession || {};
+    currentSessionId = saved.sessionId || null;
+    if (!currentSessionId) {
+        updateWhatsAppStatus('disconnected', false, false, '');
+        return;
     }
-    const result = document.getElementById('connectionResult');
-    if (result) result.classList.add('hidden');
-    
+
+    try {
+        const data = await apiRequest(`/whatsapp/status/${encodeURIComponent(currentSessionId)}`);
+        const hasSession = Boolean(data.hasSession || saved.sessionId);
+        updateWhatsAppStatus(data.status || 'disconnected', Boolean(data.connected), hasSession, data.phone || saved.phone);
+        if (data.connected) {
+            clearInterval(statusCheckInterval);
+            clearInterval(countdownInterval);
+        } else if (['connecting', 'qr_ready'].includes(data.status)) {
+            preparePairingResult();
+            startStatusCheck(currentSessionId);
+        }
+    } catch (error) {
+        updateWhatsAppStatus('disconnected', false, Boolean(saved.sessionId), saved.phone);
+        showToast(`Could not check WhatsApp status: ${error.message}`, 'error');
+    }
+}
+
+function updateWhatsAppStatus(status, connected, hasSession, phone) {
+    const chip = document.getElementById('connectionStatus');
+    const chipLabel = chip?.querySelector('.status-label');
+    const title = document.getElementById('connectionTitle');
+    const overviewTitle = document.getElementById('overviewConnection');
+    const overviewPhone = document.getElementById('overviewPhone');
+    const overviewChip = document.getElementById('overviewStatusChip');
+    const savedPhone = document.getElementById('connectedPhone');
+    const description = document.getElementById('connectionDescription');
+    const actions = document.getElementById('connectionActions');
     const form = document.getElementById('connectionForm');
-    if (form) {
-        form.innerHTML = `
-            <div style="text-align: center; padding: 30px 20px;">
-                <div style="font-size: 64px; margin-bottom: 15px;">✅</div>
-                <p style="color: var(--success); font-size: 18px; margin-bottom: 10px; font-weight: 600;">WhatsApp Connected!</p>
-                <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 25px;">Your bot is now active</p>
-                <button class="btn btn-outline btn-full" onclick="disconnectWhatsApp()" style="max-width: 200px;">Disconnect</button>
-            </div>
-        `;
-        form.classList.remove('hidden');
+    const result = document.getElementById('connectionResult');
+    const reconnectButton = document.getElementById('reconnectButton');
+    const disconnectButton = document.getElementById('disconnectButton');
+
+    const isConnecting = status === 'connecting' || status === 'qr_ready';
+    const label = connected ? 'Connected' : (isConnecting ? 'Connecting' : (hasSession ? 'Paused' : 'Offline'));
+    const safePhone = phone ? `+${String(phone).replace(/\D/g, '')}` : 'No phone linked yet';
+    if (chip) {
+        chip.classList.remove('status-offline', 'status-disconnected', 'status-connecting');
+        if (!connected) chip.classList.add(isConnecting ? 'status-connecting' : 'status-disconnected');
+    }
+    if (chipLabel) chipLabel.textContent = label;
+    if (title) title.textContent = connected ? 'WhatsApp connected' : (isConnecting ? 'Connecting to WhatsApp' : (hasSession ? 'Connection paused' : 'Not connected'));
+    if (overviewTitle) overviewTitle.textContent = label;
+    if (overviewPhone) overviewPhone.textContent = connected ? safePhone : (hasSession ? `${safePhone} · Saved session` : 'Link a WhatsApp device to get started.');
+    if (savedPhone) savedPhone.textContent = phone ? `+${String(phone).replace(/\D/g, '')}` : 'Saved WhatsApp device';
+    if (description) description.textContent = connected ? 'Your bot is active on WhatsApp.' : 'Your dashboard login and device credentials are preserved.';
+    if (actions) actions.classList.toggle('hidden', !hasSession || isConnecting);
+    if (form) form.classList.toggle('hidden', hasSession || isConnecting);
+    if (result) result.classList.toggle('hidden', !isConnecting);
+    if (reconnectButton) reconnectButton.classList.toggle('hidden', connected || isConnecting);
+    if (disconnectButton) disconnectButton.classList.toggle('hidden', !connected && !isConnecting);
+    if (overviewChip) {
+        overviewChip.classList.remove('status-offline', 'status-disconnected', 'status-connecting');
+        if (!connected) overviewChip.classList.add(isConnecting ? 'status-connecting' : 'status-disconnected');
+        const icon = overviewChip.querySelector('i');
+        if (icon) icon.textContent = '';
+        overviewChip.lastChild.textContent = ` ${label}`;
+    }
+
+    if (currentUser) {
+        currentUser.whatsappSession = {
+            ...(currentUser.whatsappSession || {}),
+            sessionId: hasSession ? currentSessionId : null,
+            phone: phone || currentUser.whatsappSession?.phone,
+            connected
+        };
+    }
+}
+
+async function reconnectWhatsApp() {
+    const button = document.getElementById('reconnectButton');
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Reconnecting…';
+    }
+    try {
+        const data = await apiRequest('/whatsapp/reconnect', { method: 'POST' });
+        currentSessionId = data.sessionId || currentSessionId;
+        if (currentUser?.whatsappSession && currentSessionId) currentUser.whatsappSession.sessionId = currentSessionId;
+        preparePairingResult();
+        startCountdown();
+        updateWhatsAppStatus('connecting', false, true, currentUser?.whatsappSession?.phone);
+        startStatusCheck(currentSessionId);
+        showToast(data.message || 'Reconnecting to your saved WhatsApp session.');
+    } catch (error) {
+        showToast(`Reconnect failed: ${error.message}`, 'error');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.innerHTML = 'Reconnect WhatsApp <span>↗</span>';
+        }
     }
 }
 
 async function disconnectWhatsApp() {
-    try {
-        await fetch(`${API_URL}/whatsapp/disconnect`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${currentToken}` }
-        });
-        location.reload();
-    } catch (err) {
-        alert('Failed to disconnect');
+    const button = document.getElementById('disconnectButton');
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Disconnecting…';
     }
+    try {
+        const data = await apiRequest('/whatsapp/disconnect', { method: 'POST' });
+        clearInterval(statusCheckInterval);
+        clearInterval(countdownInterval);
+        updateWhatsAppStatus('disconnected', false, Boolean(data.sessionId || currentSessionId), currentUser?.whatsappSession?.phone);
+        document.getElementById('connectionResult')?.classList.add('hidden');
+        showToast(data.message || 'WhatsApp paused. Your dashboard remains signed in.');
+    } catch (error) {
+        showToast(`Could not disconnect WhatsApp: ${error.message}`, 'error');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = 'Disconnect';
+        }
+    }
+}
+
+function cancelPairing() {
+    disconnectWhatsApp();
 }
 
 function showResultTab(tab) {
-    const tabs = document.querySelectorAll('.result-tab');
-    const contents = document.querySelectorAll('.result-content');
-    
-    tabs.forEach(t => t.classList.remove('active'));
-    contents.forEach(c => c.classList.add('hidden'));
-    
-    if (tab === 'code' && tabs[0]) {
-        tabs[0].classList.add('active');
-        const codeTab = document.getElementById('codeTab');
-        if (codeTab) codeTab.classList.remove('hidden');
-    } else if (tabs[1]) {
-        tabs[1].classList.add('active');
-        const qrTab = document.getElementById('qrTab');
-        if (qrTab) qrTab.classList.remove('hidden');
-    }
+    const isCode = tab === 'code';
+    document.querySelectorAll('.result-tab').forEach((button, index) => {
+        button.classList.toggle('active', isCode ? index === 0 : index === 1);
+    });
+    document.getElementById('codeTab')?.classList.toggle('hidden', !isCode);
+    document.getElementById('qrTab')?.classList.toggle('hidden', isCode);
 }
 
-// Commands
 async function loadCommands() {
     try {
-        const res = await fetch(`${API_URL}/commands`, {
-            headers: currentToken ? { 'Authorization': `Bearer ${currentToken}` } : {}
-        });
-        const data = await res.json();
+        const data = await apiRequest('/commands');
         renderCommands(data.commands || []);
-    } catch (err) {
-        renderCommands([
-            { name: 'tagall', category: 'group' },
-            { name: 'ai', category: 'ai' },
-            { name: 'sticker', category: 'media' },
-            { name: 'joke', category: 'fun' },
-            { name: 'help', category: 'utility' }
-        ]);
+    } catch (error) {
+        const grid = document.getElementById('commandsGrid');
+        if (grid) grid.innerHTML = '<div class="command-empty">Commands are unavailable right now.</div>';
+        console.error('Failed to load commands:', error);
     }
 }
 
 function renderCommands(commands) {
     const grid = document.getElementById('commandsGrid');
     if (!grid) return;
-    grid.innerHTML = commands.map(cmd => `
-        <div class="command-item" data-cat="${cmd.category}">
-            <span class="cmd-name">.${cmd.name}</span>
-            <span class="cmd-desc">${cmd.category}</span>
+    if (!commands.length) {
+        grid.innerHTML = '<div class="command-empty">No commands are available.</div>';
+        return;
+    }
+    grid.innerHTML = commands.map(command => `
+        <div class="command-item" data-cat="${escapeHtml(command.category)}">
+            <span class="cmd-name">.${escapeHtml(command.name)}</span>
+            <span class="cmd-desc">${escapeHtml(command.category)}</span>
         </div>
     `).join('');
 }
 
 function filterCommands(category) {
-    document.querySelectorAll('.command-item').forEach(item => {
-        item.style.display = (category === 'all' || item.dataset.cat === category) ? 'flex' : 'none';
+    document.querySelectorAll('.commands-grid .command-item').forEach(item => {
+        item.style.display = category === 'all' || item.dataset.cat === category ? 'flex' : 'none';
     });
 }
 
@@ -530,124 +578,115 @@ async function loadDashboardCommands() {
     const list = document.getElementById('dashboardCommands');
     if (!list) return;
     try {
-        const res = await fetch(`${API_URL}/commands`, {
-            headers: { 'Authorization': `Bearer ${currentToken}` }
-        });
-        const data = await res.json();
+        const data = await apiRequest('/commands');
         const commands = data.commands || [];
-        list.innerHTML = commands.map(cmd => `
+        list.innerHTML = commands.length ? commands.map(command => `
             <div class="command-item">
-                <span class="cmd-name">.${cmd.name}</span>
-                <span class="cmd-desc">${cmd.category}${cmd.adminOnly ? ' • Admin' : ''}</span>
+                <span class="cmd-name">.${escapeHtml(command.name)}</span>
+                <span class="cmd-desc">${escapeHtml(command.category)}${command.adminOnly ? ' · Admin' : ''}</span>
             </div>
-        `).join('');
-    } catch (err) {
-        console.error('Failed to load dashboard commands:', err);
+        `).join('') : '<div class="command-empty">No commands are available.</div>';
+    } catch (error) {
+        list.innerHTML = `<div class="command-empty">${escapeHtml(error.message)}</div>`;
     }
 }
 
-// Settings
+function updateAutoReplyLabel(enabled) {
+    const label = document.getElementById('autoReplyLabel');
+    if (label) label.textContent = enabled ? 'ON' : 'OFF';
+    const overviewToggle = document.getElementById('overviewAutoReplyToggle');
+    if (overviewToggle) overviewToggle.checked = enabled;
+    const settingsToggle = document.getElementById('settingAutoReply');
+    if (settingsToggle) settingsToggle.checked = enabled;
+}
+
 async function saveSettings() {
+    const overviewToggle = document.getElementById('overviewAutoReplyToggle');
+    const settingsToggle = document.getElementById('settingAutoReply');
     const settings = {
-        autoReply: document.getElementById('settingAutoReply')?.checked || false,
-        welcomeMessage: document.getElementById('settingWelcome')?.checked || false,
-        aiMode: document.getElementById('settingAiMode')?.checked || false,
-        autoRead: document.getElementById('settingAutoRead')?.checked || false,
-        privateChatAutoReply: document.getElementById('settingPrivateAutoReply')?.checked || false,
-        groupAutoReply: document.getElementById('settingGroupAutoReply')?.checked || false,
+        autoReply: Boolean(settingsToggle?.checked ?? overviewToggle?.checked),
+        welcomeMessage: Boolean(document.getElementById('settingWelcome')?.checked),
+        aiMode: Boolean(document.getElementById('settingAiMode')?.checked),
+        autoRead: Boolean(document.getElementById('settingAutoRead')?.checked),
+        privateChatAutoReply: Boolean(document.getElementById('settingPrivateAutoReply')?.checked),
+        groupAutoReply: Boolean(document.getElementById('settingGroupAutoReply')?.checked),
         personality: document.getElementById('settingPersonality')?.value || 'friendly',
         systemInstructions: document.getElementById('settingSystemInstructions')?.value || '',
         allowedChats: (document.getElementById('settingAllowedChats')?.value || '')
-            .split(',')
-            .map(value => value.trim())
-            .filter(Boolean)
+            .split(',').map(value => value.trim()).filter(Boolean)
     };
-    
     try {
-        await fetch(`${API_URL}/whatsapp/settings`, {
+        const data = await apiRequest('/whatsapp/settings', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${currentToken}`
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(settings)
         });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-        alert('✅ Settings saved successfully!');
-    } catch (err) {
-        alert('❌ Failed to save settings');
+        if (currentUser) currentUser.botSettings = data.botSettings;
+        loadSavedSettings();
+        showToast(data.message || 'Settings saved.');
+    } catch (error) {
+        showToast(`Could not save settings: ${error.message}`, 'error');
     }
 }
 
-// Servers
 async function loadServers() {
     const grid = document.getElementById('serversGrid');
     if (!grid) return;
-    
-    grid.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)">Loading servers...</div>';
-    
+    grid.innerHTML = '<div class="command-empty">Checking server availability…</div>';
     try {
-        const res = await fetch(`${API_URL}/servers`, {
-            headers: { 'Authorization': `Bearer ${currentToken}` }
-        });
-        const data = await res.json();
+        const data = await apiRequest('/servers');
         const servers = data.servers || [];
-        const current = data.current || 'server-one';
-        
-        grid.innerHTML = servers.map(server => `
-            <div class="server-card ${server.id === current ? 'active' : ''} ${server.status !== 'online' ? 'disabled' : ''}" onclick="${server.status === 'online' ? `selectServer('${server.id}')` : 'return false'}">
-                <div class="server-status ${server.status}"></div>
-                <h4>${server.name}</h4>
-                <p>📍 ${server.location}</p>
-                <span class="ping">⚡ ${server.ping}</span>
-                ${server.activeUsers !== undefined ? `<span class="ping">👥 ${server.activeUsers} active</span>` : ''}
-                ${server.load ? `<span class="ping">📈 ${server.load}</span>` : ''}
-            </div>
-        `).join('');
-    } catch (err) {
-        grid.innerHTML = `
-            <div class="server-card active" onclick="selectServer('server-one')">
-                <div class="server-status online"></div>
-                <h4>SERVER ONE</h4>
-                <p>📍 Primary</p>
-                <span class="ping">⚡ Local</span>
-            </div>
-            <div class="server-card disabled">
-                <div class="server-status offline"></div>
-                <h4>SERVER TWO</h4>
-                <p>📍 Not configured</p>
-                <span class="ping">⚡ unavailable</span>
-            </div>
-        `;
+        if (!servers.length) {
+            grid.innerHTML = '<div class="command-empty">No servers are configured.</div>';
+            return;
+        }
+        grid.innerHTML = servers.map(server => {
+            const enabled = server.status === 'online' && server.endpointConfigured !== false;
+            return `<article class="server-card ${server.id === data.current ? 'active' : ''} ${enabled ? '' : 'disabled'}"
+                data-server-id="${escapeHtml(server.id)}" ${enabled ? 'role="button" tabindex="0"' : 'aria-disabled="true"'}>
+                ${server.id === data.current ? '<span class="server-selected">SELECTED</span>' : ''}
+                <span class="server-status ${enabled ? 'online' : 'offline'}"></span>
+                <h4>${escapeHtml(server.name)}</h4><p>${escapeHtml(server.location)}</p>
+                <span class="ping">${escapeHtml(server.ping || 'unavailable')}</span>
+                ${server.activeUsers !== undefined ? `<span class="ping">${escapeHtml(server.activeUsers)} active</span>` : ''}
+                ${server.load ? `<span class="ping">${escapeHtml(server.load)}</span>` : ''}
+            </article>`;
+        }).join('');
+        grid.querySelectorAll('.server-card:not(.disabled)').forEach(card => {
+            card.addEventListener('click', () => selectServer(card.dataset.serverId));
+            card.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectServer(card.dataset.serverId);
+                }
+            });
+        });
+    } catch (error) {
+        grid.innerHTML = `<div class="command-empty">Could not load servers: ${escapeHtml(error.message)}</div>`;
     }
 }
 
 async function selectServer(serverId) {
     try {
-        const res = await fetch(`${API_URL}/servers/select`, {
+        const data = await apiRequest('/servers/select', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${currentToken}`
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ serverId })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Unable to select server');
-        document.querySelectorAll('.server-card').forEach(card => card.classList.remove('active'));
-        alert(`✅ ${data.message}`);
+        if (currentUser) currentUser.serverSelection = { ...(currentUser.serverSelection || {}), serverId };
         loadServers();
-    } catch (err) {
-        alert(`❌ ${err.message}`);
+        loadProfile();
+        loadDashboardData();
+        showToast(data.message || 'Server selection saved.');
+    } catch (error) {
+        showToast(`Could not select server: ${error.message}`, 'error');
     }
 }
 
-// Utility
 function scrollToFeatures() {
     document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
 }
 
-window.onclick = function(event) {
-    if (event.target.classList.contains('modal')) closeModals();
-}
+window.addEventListener('click', event => {
+    if (event.target.classList?.contains('modal')) closeModals();
+});

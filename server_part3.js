@@ -1,6 +1,7 @@
 const { useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore, makeWASocket, DisconnectReason } = require('@whiskeysockets/baileys');
 const QRCode = require('qrcode');
 const fs = require('fs-extra');
+const path = require('path');
 const User = require('./models/User');
 const { sendWelcomeMessage, activeSessions, logger } = require('./server_part1');
 const { setupMessageHandler } = require('./server_part2');
@@ -39,17 +40,22 @@ async function requestPairingCode(sock, sessionData, phoneNumber) {
 }
 
 async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = false, existingSessionDir = null) {
-  const sessionId = existingSessionDir ? existingSessionDir.split('/').pop() : `wiz_${userId}_${Date.now()}`;
-  const sessionDir = existingSessionDir || `./sessions/${sessionId}`;
+  const sessionId = existingSessionDir ? path.basename(existingSessionDir) : `wiz_${userId}_${Date.now()}`;
+  const sessionDir = existingSessionDir
+    ? path.resolve(existingSessionDir)
+    : path.resolve(__dirname, 'sessions', sessionId);
   let welcomeSent = false;
   let handlerSetup = false;
   let heartbeatInterval = null;
+  let stopHeartbeat = () => {};
+  let sessionDataForCleanup = null;
+  let socketForCleanup = null;
   let reconnectAttempts = 0;
   const MAX_RECONNECT_ATTEMPTS = 5;
 
   try {
     if (!isReconnect) {
-      const existingSession = Array.from(activeSessions.values()).find(s => s.userId === userId);
+      const existingSession = Array.from(activeSessions.values()).find(s => String(s.userId) === String(userId));
       if (existingSession) {
         console.log(`[${sessionId}] Cleaning up existing session...`);
         try {
@@ -57,7 +63,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         } catch (e) {}
         activeSessions.delete(existingSession.sessionId);
         try {
-          await fs.remove(`./sessions/${existingSession.sessionId}`);
+          await fs.remove(existingSession.sessionDir || path.resolve(__dirname, 'sessions', existingSession.sessionId));
         } catch (e) {}
       }
     }
@@ -86,6 +92,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
       shouldIgnoreJid: jid => jid?.includes('broadcast'),
       getMessage: async () => undefined
     });
+    socketForCleanup = sock;
 
     const sessionData = {
       sock,
@@ -98,9 +105,13 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
       sessionId: sessionId,
       pairingRequested: false,
       hasConnected: false,
+      isRegistered: Boolean(state.creds.registered),
+      manualDisconnect: false,
       sessionDir: sessionDir,
-      heartbeatInterval: null
+      heartbeatInterval: null,
+      stopHeartbeat: () => {}
     };
+    sessionDataForCleanup = sessionData;
 
     activeSessions.set(sessionId, sessionData);
 
@@ -114,6 +125,13 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         sessionData.heartbeatInterval = null;
       }
     };
+    stopHeartbeat = clearTimers;
+    sessionData.stopHeartbeat = clearTimers;
+    await User.findByIdAndUpdate(userId, {
+      'whatsappSession.sessionId': sessionId,
+      'whatsappSession.connected': false,
+      'whatsappSession.phone': phoneNumber
+    });
 
     const startHeartbeat = () => {
       clearTimers();
@@ -188,6 +206,13 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         
         clearTimers();
 
+        if (sessionData.manualDisconnect) {
+          sessionData.status = 'disconnected';
+          activeSessions.delete(sessionId);
+          await User.findByIdAndUpdate(userId, { 'whatsappSession.connected': false });
+          return;
+        }
+
         if (statusCode === 515) {
           console.log(`[${sessionId}] 🔄 Restart required, recreating connection...`);
           activeSessions.delete(sessionId);
@@ -253,7 +278,12 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
       }
     });
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', () => {
+      sessionData.isRegistered = Boolean(state.creds.registered);
+      saveCreds().catch(err => {
+        console.error(`[${sessionId}] Failed to persist WhatsApp credentials:`, err.message);
+      });
+    });
 
     sock.ws?.on('error', (err) => {
       console.log(`[${sessionId}] Socket error:`, err.message);
@@ -269,9 +299,20 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
 
   } catch (err) {
     console.error('Session creation error:', err);
-    clearTimers();
+    stopHeartbeat();
+    if (sessionDataForCleanup) {
+      sessionDataForCleanup.manualDisconnect = true;
+      activeSessions.delete(sessionId);
+      try {
+        socketForCleanup?.end();
+      } catch (cleanupError) {
+        console.error(`[${sessionId}] Failed to close incomplete session:`, cleanupError.message);
+      }
+    }
     if (res) {
       res.status(500).json({ error: 'Failed to create session: ' + err.message });
+    } else {
+      throw err;
     }
   }
 }

@@ -1,581 +1,310 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wiz AI Pro - Ultimate WhatsApp Bot</title>
-    <link rel="stylesheet" href="style.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f2e9">
+    <meta name="description" content="A smarter command center for WhatsApp automation.">
+    <title>Wiz AI Pro — WhatsApp, working smarter</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Animated Background -->
-    <div class="bg-animation">
-        <div class="gradient-sphere sphere-1"></div>
-        <div class="gradient-sphere sphere-2"></div>
-        <div class="gradient-sphere sphere-3"></div>
-        <div class="grid-overlay"></div>
-        <div class="particles" id="particles"></div>
-    </div>
+    <div class="site-shell">
+        <nav class="site-nav" id="navbar" aria-label="Main navigation">
+            <a class="brand" href="#home" aria-label="Wiz AI Pro home">
+                <span class="brand-mark">w.</span>
+                <span class="brand-name">wiz<span>ai</span></span>
+            </a>
+            <div class="nav-links" id="navLinks">
+                <a class="nav-link" href="#features">Platform</a>
+                <a class="nav-link" href="#how-it-works">How it works</a>
+                <a class="nav-link" href="#commands">Commands</a>
+            </div>
+            <div class="nav-actions" id="navActions">
+                <button class="btn btn-text" type="button" onclick="showLogin()">Log in</button>
+                <button class="btn btn-dark" type="button" onclick="showRegister()">Create account <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="nav-user hidden" id="navUser">
+                <span class="user-name" id="userName"></span>
+                <button class="btn btn-text" type="button" onclick="logout()">Log out</button>
+            </div>
+        </nav>
 
-    <!-- Navigation -->
-    <nav class="navbar" id="navbar">
-        <div class="nav-brand">
-            <div class="logo-icon">⚡</div>
-            <span class="logo-text">WIZ AI</span>
-            <span class="logo-pro">PRO</span>
-        </div>
-        <div class="nav-links" id="navLinks">
-            <a href="#features" class="nav-link">Features</a>
-            <a href="#commands" class="nav-link">Commands</a>
-            <a href="#pricing" class="nav-link">Pricing</a>
-        </div>
-        <div class="nav-actions" id="navActions">
-            <button class="btn btn-ghost" onclick="showLogin()">Login</button>
-            <button class="btn btn-primary" onclick="showRegister()">Get Started</button>
-        </div>
-        <div class="nav-user hidden" id="navUser">
-            <span class="user-name" id="userName"></span>
-            <button class="btn btn-ghost" onclick="logout()">Logout</button>
-        </div>
-    </nav>
-
-    <!-- Hero Section -->
-    <section class="hero" id="hero">
-        <div class="hero-content">
-            <div class="badge animate-fade-in">
-                <span class="badge-pulse"></span>
-                🚀 Next-Gen Automation
-            </div>
-            <h1 class="hero-title animate-slide-up">
-                <span class="gradient-text">Wiz AI</span>
-                <span class="outline-text">Pro</span>
-            </h1>
-            <p class="hero-subtitle animate-slide-up delay-1">
-                The Most Advanced WhatsApp Bot Platform with 50+ Commands, AI Integration & Group Management
-            </p>
-            <div class="hero-stats animate-slide-up delay-2">
-                <div class="stat-item">
-                    <span class="stat-number" data-count="50">0</span>
-                    <span class="stat-label">Commands</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-number" data-count="99">0</span>
-                    <span class="stat-label">% Uptime</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-number" data-count="24">0</span>
-                    <span class="stat-label">/7 Support</span>
-                </div>
-            </div>
-            <div class="hero-cta animate-slide-up delay-3">
-                <button class="btn btn-glow btn-lg" onclick="showRegister()">
-                    Start Free Trial
-                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M5 12h14M12 5l7 7-7 7"/>
-                    </svg>
-                </button>
-                <button class="btn btn-outline btn-lg" onclick="scrollToFeatures()">
-                    View Features
-                </button>
-            </div>
-        </div>
-        <div class="hero-visual">
-            <div class="phone-mockup animate-float">
-                <div class="phone-notch"></div>
-                <div class="phone-screen">
-                    <div class="chat-header">
-                        <div class="chat-avatar">🤖</div>
-                        <div class="chat-info">
-                            <div class="chat-name">Wiz AI Pro</div>
-                            <div class="chat-status">Online</div>
-                        </div>
+        <main class="landing" id="landing">
+            <section class="hero" id="home">
+                <div class="hero-copy">
+                    <div class="eyebrow"><span class="eyebrow-dot"></span> Your WhatsApp, on autopilot</div>
+                    <h1>Make every<br><span class="headline-accent">conversation</span><br>count.</h1>
+                    <p class="hero-subtitle">A calmer, smarter command center for your WhatsApp bot. Automate the busywork, keep your communities moving, and bring AI into the conversation.</p>
+                    <div class="hero-cta">
+                        <button class="btn btn-lime btn-large" type="button" onclick="showRegister()">Build your workspace <span aria-hidden="true">↗</span></button>
+                        <a class="text-link" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
                     </div>
-                    <div class="chat-messages">
-                        <div class="message bot">
-                            <div class="message-bubble">Hello! I'm Wiz AI Pro 👋</div>
-                            <div class="message-time">12:00</div>
+                    <div class="hero-note"><span class="avatar-stack"><i>W</i><i>A</i><i>+</i></span><span>One workspace. Your rules. Your WhatsApp.</span></div>
+                </div>
+                <div class="hero-art" aria-label="Wiz AI automation preview">
+                    <div class="art-orbit orbit-one"></div>
+                    <div class="art-orbit orbit-two"></div>
+                    <div class="art-card art-card-main">
+                        <div class="art-card-top"><span class="mini-mark">w.</span><span>LIVE AUTOMATION</span><span class="live-pill"><i></i> ACTIVE</span></div>
+                        <div class="art-heading">Your group<br>is in good hands.</div>
+                        <div class="chat-preview">
+                            <div class="chat-line incoming"><span class="chat-avatar">M</span><span>What time is the meetup?</span></div>
+                            <div class="chat-line outgoing"><span>We’re starting at 6:30. See you there! ✨</span></div>
+                            <div class="chat-meta">WIZ AI · JUST NOW</div>
                         </div>
-                        <div class="message user">
-                            <div class="message-bubble">.tagall Meeting in 5 mins!</div>
-                            <div class="message-time">12:01</div>
-                        </div>
-                        <div class="message bot">
-                            <div class="message-bubble">📢 Tagged 25 members!</div>
-                            <div class="message-time">12:01</div>
-                        </div>
+                        <div class="art-card-footer"><span>AI REPLY</span><span>Smart · On your terms</span></div>
                     </div>
-                    <div class="chat-input">
-                        <span class="input-text">Type .help for commands...</span>
+                    <div class="floating-note note-top"><span class="note-icon">✳</span><span><b>Less admin</b><small>More real conversations</small></span></div>
+                    <div class="floating-note note-bottom"><span class="note-icon note-orange">↗</span><span><b>50+ commands</b><small>One easy dashboard</small></span></div>
+                    <span class="art-star star-one">✳</span>
+                    <span class="art-star star-two">✳</span>
+                </div>
+            </section>
+
+            <section class="trust-strip" aria-label="Platform highlights">
+                <span>MADE FOR WHATSAPP COMMUNITIES</span>
+                <div><b>AI,</b> with boundaries</div>
+                <div><b>Control,</b> at a glance</div>
+                <div><b>Automation,</b> your way</div>
+            </section>
+
+            <section class="section-block" id="features">
+                <div class="section-intro">
+                    <p class="eyebrow">A better way to run your bot</p>
+                    <h2>All the power.<br><span class="headline-accent">None of the clutter.</span></h2>
+                    <p>Bring your bot connection, smart replies, and community tools into one clear workspace.</p>
+                </div>
+                <div class="feature-grid">
+                    <article class="feature-card feature-card-dark">
+                        <span class="feature-number">01 / CONNECT</span>
+                        <div class="feature-symbol symbol-lime">↔</div>
+                        <h3>Your WhatsApp,<br>your call.</h3>
+                        <p>Pair with a QR code or secure pairing flow. Pause the connection and reconnect without signing out of Wiz.</p>
+                        <span class="feature-foot">SESSION CONTROL</span>
+                    </article>
+                    <article class="feature-card feature-card-lime">
+                        <span class="feature-number">02 / AUTOMATE</span>
+                        <div class="feature-symbol symbol-dark">✳</div>
+                        <h3>Let the routine<br>run itself.</h3>
+                        <p>Set private and group reply rules, pick a personality, and decide where the assistant can speak.</p>
+                        <span class="feature-foot">REPLIES THAT FIT</span>
+                    </article>
+                    <article class="feature-card feature-card-orange">
+                        <span class="feature-number">03 / MODERATE</span>
+                        <div class="feature-symbol symbol-dark">⌁</div>
+                        <h3>Keep your<br>community tidy.</h3>
+                        <p>Group tools, moderation, reminders, games, and media commands—all ready when you need them.</p>
+                        <span class="feature-foot">50+ BOT COMMANDS</span>
+                    </article>
+                </div>
+            </section>
+
+            <section class="how-section" id="how-it-works">
+                <div class="how-left">
+                    <p class="eyebrow">Three steps. That's it.</p>
+                    <h2>From setup<br>to <span class="headline-accent">switched on.</span></h2>
+                    <p>Start with your account, link WhatsApp, then make the workspace your own.</p>
+                </div>
+                <div class="steps-list">
+                    <article class="step"><span class="step-index">01</span><div><h3>Create your workspace</h3><p>Sign up once and manage your bot from a private dashboard.</p></div><span class="step-arrow">↗</span></article>
+                    <article class="step"><span class="step-index">02</span><div><h3>Connect WhatsApp</h3><p>Pair your account using the QR code or phone pairing option.</p></div><span class="step-arrow">↗</span></article>
+                    <article class="step"><span class="step-index">03</span><div><h3>Set your own rules</h3><p>Choose your server, configure replies, and turn on the tools you want.</p></div><span class="step-arrow">↗</span></article>
+                </div>
+            </section>
+
+            <section class="command-section" id="commands">
+                <div class="command-heading">
+                    <div><p class="eyebrow">Tools for the little things</p><h2>Big toolkit.<br><span class="headline-accent">One dot away.</span></h2></div>
+                    <p>Explore the bot commands available in your workspace. Filter by what you want to get done.</p>
+                </div>
+                <div class="command-panel">
+                    <div class="command-toolbar">
+                        <div class="command-categories" aria-label="Filter commands">
+                            <button class="cat-btn active" data-cat="all">Everything</button>
+                            <button class="cat-btn" data-cat="group">Groups</button>
+                            <button class="cat-btn" data-cat="ai">AI</button>
+                            <button class="cat-btn" data-cat="media">Media</button>
+                            <button class="cat-btn" data-cat="utility">Utility</button>
+                            <button class="cat-btn" data-cat="fun">Fun</button>
+                            <button class="cat-btn" data-cat="economy">Economy</button>
+                            <button class="cat-btn" data-cat="owner">Owner</button>
+                        </div>
+                        <span class="command-count">POWERED BY YOUR BOT</span>
                     </div>
+                    <div class="commands-grid" id="commandsGrid"><div class="command-empty">Loading available commands…</div></div>
                 </div>
-            </div>
-            <div class="floating-cards">
-                <div class="float-card card-1">
-                    <span class="card-icon">🤖</span>
-                    <span>AI Powered</span>
-                </div>
-                <div class="float-card card-2">
-                    <span class="card-icon">⚡</span>
-                    <span>Lightning Fast</span>
-                </div>
-                <div class="float-card card-3">
-                    <span class="card-icon">🔒</span>
-                    <span>Secure</span>
-                </div>
-            </div>
-        </div>
-    </section>
+            </section>
 
-    <!-- Features Section -->
-    <section class="features" id="features">
-        <h2 class="section-title animate-on-scroll">
-            <span class="gradient-text">Powerful</span> Features
-        </h2>
-        <div class="features-grid">
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">👥</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>Group Management</h3>
-                <p>Advanced group controls with .tagall, .kick, .promote, antilink, welcome messages & more.</p>
-                <div class="feature-tags">
-                    <span class="tag">50+ Commands</span>
-                    <span class="tag">Admin Tools</span>
-                </div>
-            </div>
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">🤖</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>AI Integration</h3>
-                <p>OpenRouter-powered conversations with model routing, image understanding, code assistance & summaries.</p>
-                <div class="feature-tags">
-                    <span class="tag">OpenRouter AI</span>
-                    <span class="tag">Auto-Reply</span>
-                </div>
-            </div>
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">📥</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>Media Downloads</h3>
-                <p>Download from TikTok, Instagram, Facebook, Twitter/X, YouTube without watermarks.</p>
-                <div class="feature-tags">
-                    <span class="tag">No Watermark</span>
-                    <span class="tag">HD Quality</span>
-                </div>
-            </div>
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">🎭</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>Fun & Games</h3>
-                <p>Jokes, quotes, dice rolls, coin flips, gay checks, ratings & interactive games.</p>
-                <div class="feature-tags">
-                    <span class="tag">Interactive</span>
-                    <span class="tag">Fun</span>
-                </div>
-            </div>
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">💾</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>View Once Save</h3>
-                <p>Save view-once messages, status downloads, and media recovery features.</p>
-                <div class="feature-tags">
-                    <span class="tag">Privacy</span>
-                    <span class="tag">Save</span>
-                </div>
-            </div>
-            <div class="feature-card animate-on-scroll">
-                <div class="feature-icon-wrapper">
-                    <span class="feature-icon">📊</span>
-                    <div class="icon-glow"></div>
-                </div>
-                <h3>Dashboard & Stats</h3>
-                <p>Beautiful web dashboard to control your bot, view stats, and manage settings.</p>
-                <div class="feature-tags">
-                    <span class="tag">Analytics</span>
-                    <span class="tag">Control</span>
-                </div>
-            </div>
-        </div>
-    </section>
+            <section class="closing-cta">
+                <div><p class="eyebrow">Your inbox could use a hand</p><h2>Ready to make<br>things <span>flow?</span></h2></div>
+                <button class="btn btn-dark btn-large" type="button" onclick="showRegister()">Set up your workspace <span aria-hidden="true">↗</span></button>
+            </section>
+        </main>
 
-    <!-- How it works -->
-    <section class="features" id="how-it-works">
-        <h2 class="section-title animate-on-scroll"><span class="gradient-text">How It</span> Works</h2>
-        <div class="features-grid">
-            <div class="feature-card"><h3>1. Create an account</h3><p>Securely register and choose your preferred operational server.</p></div>
-            <div class="feature-card"><h3>2. Link WhatsApp</h3><p>Use the private pairing code or QR flow to connect one WhatsApp session.</p></div>
-            <div class="feature-card"><h3>3. Configure & automate</h3><p>Enable auto-reply, moderation, AI personality and chat restrictions.</p></div>
-        </div>
-    </section>
-
-    <section class="features" id="ai-capabilities">
-        <h2 class="section-title animate-on-scroll"><span class="gradient-text">Advanced</span> AI</h2>
-        <div class="features-grid">
-            <div class="feature-card"><h3>OpenRouter routing</h3><p>Modular text, code and vision models with fallback, timeout and retry handling.</p></div>
-            <div class="feature-card"><h3>Media creation</h3><p>Image generation plus provider-backed video, enhancement, OCR and background tools.</p></div>
-            <div class="feature-card"><h3>User-private memory</h3><p>Conversation context is isolated per user and chat, with configurable auto-reply rules.</p></div>
-        </div>
-    </section>
-
-    <section class="features" id="servers-section">
-        <h2 class="section-title animate-on-scroll">Real <span class="gradient-text">Server System</span></h2>
-        <div class="features-grid">
-            <div class="feature-card"><h3>SERVER ONE</h3><p>The live primary instance reported with actual health, load and active-session data.</p></div>
-            <div class="feature-card"><h3>SERVER TWO</h3><p>Independent endpoint when configured by infrastructure. Offline servers cannot be selected.</p></div>
-        </div>
-    </section>
-
-    <!-- Commands Preview -->
-    <section class="commands-section" id="commands">
-        <h2 class="section-title animate-on-scroll">
-            <span class="gradient-text">50+</span> Commands
-        </h2>
-        <div class="commands-container">
-            <div class="command-categories">
-                <button class="cat-btn active" data-cat="all">All</button>
-                <button class="cat-btn" data-cat="group">Group</button>
-                <button class="cat-btn" data-cat="ai">AI</button>
-                <button class="cat-btn" data-cat="media">Media</button>
-                <button class="cat-btn" data-cat="fun">Fun</button>
-                <button class="cat-btn" data-cat="utility">Utility</button>
-            </div>
-            <div class="commands-grid" id="commandsGrid">
-                <!-- Commands loaded via JS -->
-            </div>
-        </div>
-    </section>
-
-    <!-- Dashboard -->
-    <section class="dashboard hidden" id="dashboard">
-        <div class="dashboard-sidebar">
-            <div class="sidebar-header">
-                <div class="logo-small">⚡ Wiz AI</div>
-            </div>
-            <nav class="sidebar-nav">
-                <a href="#" class="sidebar-link active" data-page="overview">
-                    <span>📊</span> Overview
+        <section class="dashboard hidden" id="dashboard">
+            <aside class="dashboard-sidebar">
+                <a class="brand sidebar-brand" href="#" onclick="showPage('overview');return false;">
+                    <span class="brand-mark">w.</span><span class="brand-name">wiz<span>ai</span></span>
                 </a>
-                <a href="#" class="sidebar-link" data-page="whatsapp">
-                    <span>📱</span> WhatsApp
-                </a>
-                <a href="#" class="sidebar-link" data-page="commands">
-                    <span>⌨️</span> Commands
-                </a>
-                <a href="#" class="sidebar-link" data-page="settings">
-                    <span>⚙️</span> Settings
-                </a>
-                <a href="#" class="sidebar-link" data-page="servers">
-                    <span>🖥️</span> Servers
-                </a>
-                <a href="#" class="sidebar-link" data-page="profile">
-                    <span>👤</span> Profile
-                </a>
-            </nav>
-        </div>
-        <div class="dashboard-main">
-            <!-- Overview Page -->
-            <div class="page active" id="page-overview">
-                <h2 class="page-title">Dashboard Overview</h2>
-                <div class="stats-cards">
-                    <div class="stat-card">
-                        <div class="stat-icon">📨</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="statMessages">0</span>
-                            <span class="stat-label">Messages Processed</span>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">⌨️</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="statCommands">0</span>
-                            <span class="stat-label">Commands Used</span>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">👥</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="statGroups">0</span>
-                            <span class="stat-label">Groups Managed</span>
-                        </div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon">⏱️</div>
-                        <div class="stat-info">
-                            <span class="stat-value" id="statUptime">0h</span>
-                            <span class="stat-label">Uptime</span>
-                        </div>
-                    </div>
+                <div class="workspace-label">WORKSPACE</div>
+                <nav class="sidebar-nav" aria-label="Workspace navigation">
+                    <a href="#" class="sidebar-link active" data-page="overview"><span class="nav-icon">⌂</span><span>Overview</span></a>
+                    <a href="#" class="sidebar-link" data-page="whatsapp"><span class="nav-icon">◉</span><span>WhatsApp</span></a>
+                    <a href="#" class="sidebar-link" data-page="commands"><span class="nav-icon">⌘</span><span>Commands</span></a>
+                    <a href="#" class="sidebar-link" data-page="settings"><span class="nav-icon">⚙</span><span>AI & settings</span></a>
+                    <a href="#" class="sidebar-link" data-page="servers"><span class="nav-icon">▦</span><span>Servers</span></a>
+                </nav>
+                <div class="sidebar-bottom">
+                    <a href="#" class="sidebar-link" data-page="profile"><span class="nav-icon">○</span><span>Profile</span></a>
+                    <div class="sidebar-help"><span>?</span><div><b>Need a hand?</b><small>Your bot is one message away.</small></div></div>
                 </div>
-            </div>
+            </aside>
 
-            <!-- WhatsApp Page - FIXED -->
-            <div class="page" id="page-whatsapp">
-                <h2 class="page-title">Connect WhatsApp</h2>
-                <div class="connection-card">
-                    <div class="connection-status" id="connectionStatus">
-                        <div class="status-icon">📴</div>
-                        <div class="status-text">Not Connected</div>
-                    </div>
-                    
-                    <div class="connection-form" id="connectionForm">
-                        <div class="phone-input-wrapper">
-                            <label>Phone Number with Country Code</label>
-                            <div class="phone-input-container">
-                                <select id="countryCode" class="country-select" onchange="updatePhoneExample()">
-                                    <option value="234">🇳🇬 +234 (Nigeria)</option>
-                                    <option value="1">🇺🇸 +1 (USA)</option>
-                                    <option value="44">🇬🇧 +44 (UK)</option>
-                                    <option value="91">🇮🇳 +91 (India)</option>
-                                    <option value="27">🇿🇦 +27 (South Africa)</option>
-                                    <option value="254">🇰🇪 +254 (Kenya)</option>
-                                    <option value="233">🇬🇭 +233 (Ghana)</option>
-                                    <option value="255">🇹🇿 +255 (Tanzania)</option>
-                                    <option value="256">🇺🇬 +256 (Uganda)</option>
-                                    <option value="20">🇪🇬 +20 (Egypt)</option>
-                                    <option value="212">🇲🇦 +212 (Morocco)</option>
-                                    <option value="251">🇪🇹 +251 (Ethiopia)</option>
-                                    <option value="other">🌍 Other</option>
-                                </select>
-                                <input type="tel" id="phoneInput" placeholder="8012345678" maxlength="15">
-                            </div>
-                            <small id="phoneExample">Example: 8012345678 (without +234)</small>
-                        </div>
-                        <button class="btn btn-primary btn-full" onclick="startPairing()">
-                            <span>🔗 Connect WhatsApp</span>
-                        </button>
-                    </div>
+            <div class="dashboard-main">
+                <header class="dashboard-topbar">
+                    <div class="crumb"><span>Workspace</span><b>/</b><strong id="topbarPage">Overview</strong></div>
+                    <div class="topbar-user"><span class="user-dot"></span><span id="topbarName">Your workspace</span><button class="avatar-button" id="topbarAvatar" type="button" onclick="showPage('profile')">W</button></div>
+                </header>
 
-                    <div class="connection-result hidden" id="connectionResult">
-                        <div class="result-tabs">
-                            <button class="result-tab active" onclick="showResultTab('code')">
-                                🔢 Pairing Code
-                            </button>
-                            <button class="result-tab" onclick="showResultTab('qr')">
-                                📷 QR Code
-                            </button>
-                        </div>
-                                     
-                        <div class="result-content" id="codeTab">
-                            <div class="code-display-box">
-                                <p class="code-label">Your Pairing Code</p>
-                                <div class="pairing-code" id="pairingCode">------</div>
-                                <div class="countdown" id="countdown">⏱️ Code expires in: 2:00</div>
-                            </div>
-                            
-                            <div class="instructions-box">
-                                <h4>📱 How to Link with Pairing Code:</h4>
-                                <ol class="steps-list">
-                                    <li>Open WhatsApp on your phone</li>
-                                    <li>Tap <b>Settings</b> (bottom right)</li>
-                                    <li>Tap <b>Linked Devices</b></li>
-                                    <li>Tap <b>Link with phone number</b> (NOT "Link a Device")</li>
-                                    <li>Enter the 8-digit code above ☝️</li>
-                                </ol>
-                            </div>
-                        </div>
-                        
-                        <div class="result-content hidden" id="qrTab">
-                            <div class="qr-wrapper">
-                                <p class="qr-label">📷 Scan with WhatsApp Camera</p>
-                                <div class="qr-container">
-                                    <img id="qrImage" src="" alt="QR Code" style="display:none;">
-                                    <div id="qrLoading" style="padding:40px;color:#666;">Generating QR Code...</div>
+                <div class="dashboard-content">
+                    <section class="page active" id="page-overview">
+                        <div class="page-heading"><div><p class="eyebrow">YOUR CONTROL ROOM</p><h1>Good to see you, <span id="welcomeName">there</span>.</h1><p>Here’s the quick read on your WhatsApp workspace.</p></div><button class="btn btn-dark" type="button" onclick="showPage('whatsapp')">Manage connection <span>↗</span></button></div>
+                        <div class="overview-grid">
+                            <article class="overview-main">
+                                <div class="overview-connection">
+                                    <div class="overview-status-icon">w.</div>
+                                    <div class="overview-status-copy"><span class="eyebrow">WHATSAPP CONNECTION</span><h2 id="overviewConnection">Checking connection…</h2><p id="overviewPhone">Your connection status will appear here.</p></div>
+                                    <span class="status-chip" id="overviewStatusChip"><i></i> Checking</span>
                                 </div>
-                                <p class="qr-hint">
-                                    <b>Steps:</b><br>
-                                    1. Open WhatsApp → Settings<br>
-                                    2. Tap Linked Devices<br>
-                                    3. Tap "Link a Device"<br>
-                                    4. Point camera at this QR code
-                                </p>
+                                <div class="overview-bottom"><div><span class="eyebrow">SELECTED SERVER</span><b id="overviewServer">SERVER ONE</b></div><button class="text-link" type="button" onclick="showPage('servers')">View servers ↗</button></div>
+                            </article>
+                            <article class="auto-card">
+                                <div class="auto-card-top"><span class="eyebrow">SMART REPLIES</span><span class="toggle-state" id="autoReplyLabel">OFF</span></div>
+                                <div class="auto-toggle-wrap"><div><h2>Auto-reply</h2><p>Let your assistant handle incoming chats.</p></div><label class="switch"><input type="checkbox" id="overviewAutoReplyToggle" aria-label="Toggle auto-reply"><span class="switch-track"></span></label></div>
+                                <button class="text-link" type="button" onclick="showPage('settings')">Tune reply settings ↗</button>
+                            </article>
+                        </div>
+                        <div class="section-row-title"><div><p class="eyebrow">WORKSPACE ACTIVITY</p><h2>At a glance</h2></div><span>Lifetime totals</span></div>
+                        <div class="metrics-grid">
+                            <article class="metric-card"><span class="metric-label">MESSAGES HANDLED</span><b id="statMessages">0</b><span class="metric-mark mark-lime">↗</span></article>
+                            <article class="metric-card"><span class="metric-label">COMMANDS USED</span><b id="statCommands">0</b><span class="metric-mark mark-orange">⌘</span></article>
+                            <article class="metric-card"><span class="metric-label">GROUPS MANAGED</span><b id="statGroups">0</b><span class="metric-mark mark-dark">◉</span></article>
+                            <article class="metric-card"><span class="metric-label">SERVICE UPTIME</span><b id="statUptime">0h</b><span class="metric-mark mark-yellow">◷</span></article>
+                        </div>
+                        <div class="overview-lower">
+                            <article class="quick-card"><div class="section-row-title"><div><p class="eyebrow">QUICK ACTIONS</p><h2>Pick up where you left off</h2></div></div><div class="quick-actions"><button type="button" onclick="showPage('whatsapp')"><span>◉</span><b>WhatsApp</b><small>Connection controls</small><i>↗</i></button><button type="button" onclick="showPage('settings')"><span>✳</span><b>AI settings</b><small>Shape your assistant</small><i>↗</i></button><button type="button" onclick="showPage('commands')"><span>⌘</span><b>Commands</b><small>Browse your toolkit</small><i>↗</i></button></div></article>
+                        </div>
+                    </section>
+
+                    <section class="page" id="page-whatsapp">
+                        <div class="page-heading"><div><p class="eyebrow">LINKED DEVICE</p><h1>WhatsApp connection</h1><p>Connect, pause, or resume your bot connection. Your Wiz account stays signed in.</p></div></div>
+                        <div class="connection-layout">
+                            <article class="connection-card">
+                                <div class="connection-card-head"><div class="connection-brand">w.</div><div><span class="eyebrow">DEVICE STATUS</span><h2 class="status-text" id="connectionTitle">Not connected</h2></div><span class="status-chip status-disconnected" id="connectionStatus"><i class="status-icon"></i><span class="status-label">Offline</span></span></div>
+                                <div class="connection-body">
+                                    <div class="connection-form" id="connectionForm">
+                                        <div class="form-intro"><h3>Link your WhatsApp</h3><p>Enter your number to create a secure pairing code.</p></div>
+                                        <div class="input-group">
+                                            <label for="phoneInput">Phone number</label>
+                                            <div class="phone-input-container">
+                                                <select id="countryCode" class="country-select" onchange="updatePhoneExample()" aria-label="Country calling code">
+                                                    <option value="234">🇳🇬 +234</option><option value="1">🇺🇸 +1</option><option value="44">🇬🇧 +44</option><option value="91">🇮🇳 +91</option><option value="27">🇿🇦 +27</option><option value="254">🇰🇪 +254</option><option value="233">🇬🇭 +233</option><option value="255">🇹🇿 +255</option><option value="256">🇺🇬 +256</option><option value="20">🇪🇬 +20</option><option value="212">🇲🇦 +212</option><option value="251">🇪🇹 +251</option><option value="other">Other</option>
+                                                </select>
+                                                <input type="tel" id="phoneInput" placeholder="8012345678" maxlength="15" autocomplete="tel-national">
+                                            </div>
+                                            <small id="phoneExample">Enter your number without +234.</small>
+                                        </div>
+                                        <button class="btn btn-dark btn-full" type="button" onclick="startPairing()">Generate pairing code <span>↗</span></button>
+                                    </div>
+                                    <div class="connection-actions hidden" id="connectionActions">
+                                        <div class="saved-device"><span class="saved-device-icon">◉</span><div><span class="eyebrow">SAVED DEVICE</span><b id="connectedPhone">WhatsApp device</b><small id="connectionDescription">Your linked-device credentials are saved.</small></div></div>
+                                        <div class="connection-buttons">
+                                            <button class="btn btn-dark" id="reconnectButton" type="button" onclick="reconnectWhatsApp()">Reconnect WhatsApp <span>↗</span></button>
+                                            <button class="btn btn-outline" id="disconnectButton" type="button" onclick="disconnectWhatsApp()">Disconnect</button>
+                                        </div>
+                                        <p class="quiet-note">Disconnect pauses the bot connection only. It will not log you out of this dashboard or unlink your WhatsApp device.</p>
+                                    </div>
+                                    <div class="connection-result hidden" id="connectionResult">
+                                        <div class="pairing-head"><div><span class="eyebrow">PAIRING IN PROGRESS</span><h3>One quick link, then you’re in.</h3></div><button class="btn btn-text" type="button" onclick="cancelPairing()">Cancel</button></div>
+                                        <div class="result-tabs"><button class="result-tab active" type="button" onclick="showResultTab('code')">Phone code</button><button class="result-tab" type="button" onclick="showResultTab('qr')">QR code</button></div>
+                                        <div class="result-content" id="codeTab"><div class="pairing-code-box"><span class="eyebrow">YOUR WHATSAPP CODE</span><div class="pairing-code" id="pairingCode">········</div><div class="countdown" id="countdown">Waiting for code…</div></div><ol class="pairing-steps"><li>Open WhatsApp on your phone</li><li>Go to <b>Linked devices</b> in Settings</li><li>Choose <b>Link with phone number</b></li><li>Enter the code shown above</li></ol></div>
+                                        <div class="result-content hidden" id="qrTab"><div class="qr-wrapper"><div class="qr-container"><img id="qrImage" src="" alt="WhatsApp pairing QR code" style="display:none;"><div id="qrLoading">Preparing your QR code…</div></div><p>Open WhatsApp → Linked devices → Link a device, then scan this code.</p></div></div>
+                                        <div class="connection-progress"><span class="progress-spinner"></span><span id="connectionText">Waiting for WhatsApp…</span></div>
+                                    </div>
+                                </div>
+                            </article>
+                            <aside class="connection-aside"><div class="aside-icon">✳</div><h3>Stay in control.</h3><p>Your Wiz login and WhatsApp device link are separate. Disconnecting pauses the bot; reconnecting resumes from your saved session.</p><div class="aside-rule"></div><span class="eyebrow">PRIVATE BY DESIGN</span><span class="aside-foot">Your pairing credentials stay server-side.</span></aside>
+                        </div>
+                    </section>
+
+                    <section class="page" id="page-commands">
+                        <div class="page-heading"><div><p class="eyebrow">YOUR BOT TOOLKIT</p><h1>Commands</h1><p>Find the right tool for the moment.</p></div></div>
+                        <div class="commands-list" id="dashboardCommands"><div class="command-empty">Loading your commands…</div></div>
+                    </section>
+
+                    <section class="page" id="page-settings">
+                        <div class="page-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h1>AI & settings</h1><p>Set the boundaries and tone for your assistant.</p></div><button class="btn btn-dark" type="button" onclick="saveSettings()">Save changes <span>↗</span></button></div>
+                        <div class="settings-layout">
+                            <div class="settings-column">
+                                <article class="settings-card"><div class="settings-card-head"><span class="settings-icon">✳</span><div><h2>Reply controls</h2><p>Choose where your assistant can respond.</p></div></div>
+                                    <div class="setting-row"><div><b>Auto-reply</b><small>Master switch for automatic AI responses.</small></div><label class="switch"><input type="checkbox" id="settingAutoReply" aria-label="Auto-reply"><span class="switch-track"></span></label></div>
+                                    <div class="setting-row"><div><b>Private chats</b><small>Answer people who message you directly.</small></div><label class="switch"><input type="checkbox" id="settingPrivateAutoReply" aria-label="Private chat auto-reply"><span class="switch-track"></span></label></div>
+                                    <div class="setting-row"><div><b>Group chats</b><small>Allow AI replies in enabled groups.</small></div><label class="switch"><input type="checkbox" id="settingGroupAutoReply" aria-label="Group chat auto-reply"><span class="switch-track"></span></label></div>
+                                    <div class="setting-row"><div><b>AI mention mode</b><small>Respond when the bot is mentioned.</small></div><label class="switch"><input type="checkbox" id="settingAiMode" aria-label="AI mention mode"><span class="switch-track"></span></label></div>
+                                </article>
+                                <article class="settings-card"><div class="settings-card-head"><span class="settings-icon icon-coral">⌁</span><div><h2>Group experience</h2><p>Small touches that keep groups welcoming.</p></div></div>
+                                    <div class="setting-row"><div><b>Welcome messages</b><small>Greet new members when they join.</small></div><label class="switch"><input type="checkbox" id="settingWelcome" aria-label="Welcome messages"><span class="switch-track"></span></label></div>
+                                    <div class="setting-row"><div><b>Auto-read</b><small>Mark incoming messages as read.</small></div><label class="switch"><input type="checkbox" id="settingAutoRead" aria-label="Auto-read messages"><span class="switch-track"></span></label></div>
+                                </article>
+                            </div>
+                            <div class="settings-column">
+                                <article class="settings-card"><div class="settings-card-head"><span class="settings-icon icon-coral">✎</span><div><h2>Assistant voice</h2><p>Choose how your AI sounds.</p></div></div>
+                                    <label class="field-label" for="settingPersonality">PERSONALITY</label><select id="settingPersonality" class="form-select"><option value="friendly">Friendly & warm</option><option value="professional">Professional</option><option value="concise">Short & concise</option><option value="creative">Creative</option></select>
+                                    <label class="field-label" for="settingSystemInstructions">YOUR INSTRUCTIONS</label><textarea id="settingSystemInstructions" maxlength="4000" rows="5" placeholder="Tell your assistant what matters: tone, context, things to avoid…"></textarea>
+                                </article>
+                                <article class="settings-card"><div class="settings-card-head"><span class="settings-icon">◎</span><div><h2>Allowed chats</h2><p>Leave empty to allow all conversations.</p></div></div><label class="field-label" for="settingAllowedChats">CHAT IDS, SEPARATED BY COMMAS</label><input type="text" id="settingAllowedChats" placeholder="12345@s.whatsapp.net, 98765@g.us"></article>
                             </div>
                         </div>
-                        
-                        <div class="connection-progress" id="connectionProgress">
-                            <div class="progress-spinner"></div>
-                            <span id="connectionText">Initializing connection...</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                        <div class="settings-save-mobile"><button class="btn btn-dark btn-full" type="button" onclick="saveSettings()">Save changes <span>↗</span></button></div>
+                    </section>
 
-            <!-- Commands Page -->
-            <div class="page" id="page-commands">
-                <h2 class="page-title">Bot Commands</h2>
-                <div class="commands-list" id="dashboardCommands">
-                    <!-- Populated via JS -->
-                </div>
-            </div>
+                    <section class="page" id="page-servers">
+                        <div class="page-heading"><div><p class="eyebrow">WHERE YOUR BOT RUNS</p><h1>Servers</h1><p>Choose an available server. Status reflects the actual health check.</p></div></div>
+                        <div class="servers-grid" id="serversGrid"><div class="command-empty">Checking server availability…</div></div>
+                        <p class="quiet-note server-note">A server must be deployed and healthy before it can be selected.</p>
+                    </section>
 
-            <!-- Settings Page -->
-            <div class="page" id="page-settings">
-                <h2 class="page-title">Bot Settings</h2>
-                <div class="settings-grid">
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>Auto Reply</h4>
-                            <p>Automatically respond to messages</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingAutoReply">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>Welcome Message</h4>
-                            <p>Send welcome to new group members</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingWelcome" checked>
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>AI Mode</h4>
-                            <p>AI responds when mentioned</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingAiMode">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>Auto Read</h4>
-                            <p>Automatically mark messages as read</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingAutoRead" checked>
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>Private Chat Auto-Reply</h4>
-                            <p>Automatically answer incoming private messages</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingPrivateAutoReply">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <h4>Group Auto-Reply</h4>
-                            <p>Automatically answer allowed group conversations</p>
-                        </div>
-                        <label class="toggle">
-                            <input type="checkbox" id="settingGroupAutoReply">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="setting-item setting-wide">
-                        <div class="setting-info">
-                            <h4>AI Personality</h4>
-                            <p>Choose the assistant's response style</p>
-                        </div>
-                        <select id="settingPersonality" class="country-select">
-                            <option value="friendly">Friendly</option>
-                            <option value="professional">Professional</option>
-                            <option value="concise">Concise</option>
-                            <option value="creative">Creative</option>
-                        </select>
-                    </div>
-                    <div class="setting-item setting-wide">
-                        <div class="setting-info">
-                            <h4>Custom System Instructions</h4>
-                            <p>Optional privacy-safe response guidance</p>
-                        </div>
-                        <textarea id="settingSystemInstructions" maxlength="4000" rows="4" placeholder="Example: Keep replies short and never disclose private credentials."></textarea>
-                    </div>
-                    <div class="setting-item setting-wide">
-                        <div class="setting-info">
-                            <h4>Allowed Chats</h4>
-                            <p>Optional comma-separated JIDs. Leave blank to allow all chats.</p>
-                        </div>
-                        <input type="text" id="settingAllowedChats" placeholder="123456789@s.whatsapp.net, 987654321@g.us">
-                    </div>
+                    <section class="page" id="page-profile">
+                        <div class="page-heading"><div><p class="eyebrow">YOUR ACCOUNT</p><h1>Profile</h1><p>Your personal workspace details.</p></div></div>
+                        <article class="profile-card"><div class="profile-avatar" id="profileAvatar">W</div><div class="profile-details"><span class="eyebrow">WIZ AI PRO MEMBER</span><h2 id="profileName">Your profile</h2><p id="profileEmail"></p></div><button class="btn btn-outline" type="button" onclick="logout()">Sign out</button><div class="profile-facts"><div><span class="eyebrow">CURRENT PLAN</span><b id="profilePlan">free</b></div><div><span class="eyebrow">PREFERRED SERVER</span><b id="profileServer">SERVER ONE</b></div></div></article>
+                    </section>
                 </div>
-                <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
             </div>
+        </section>
 
-            <!-- Servers Page -->
-            <div class="page" id="page-servers">
-                <h2 class="page-title">Server Selection</h2>
-                <div class="servers-grid" id="serversGrid">
-                    <!-- Populated via JS -->
-                </div>
-            </div>
-            <div class="page" id="page-profile">
-                <h2 class="page-title">User Profile</h2>
-                <div class="connection-card" style="max-width:720px;padding:24px;">
-                    <h3 id="profileName">User</h3>
-                    <p id="profileEmail" style="color:var(--text-muted);margin:8px 0 20px;"></p>
-                    <div class="stats-cards">
-                        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="profilePlan">free</span><span class="stat-label">Plan</span></div></div>
-                        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="profileServer">server-one</span><span class="stat-label">Selected server</span></div></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Login Modal -->
-    <div class="modal hidden" id="loginModal">
-        <div class="modal-content">
-            <button class="modal-close" onclick="closeModals()">×</button>
-            <h2 class="modal-title">Welcome Back</h2>
-            <form class="auth-form" onsubmit="handleLogin(event)">
-                <div class="input-group">
-                    <label>Username</label>
-                    <input type="text" id="loginUsername" required>
-                </div>
-                <div class="input-group">
-                    <label>Password</label>
-                    <input type="password" id="loginPassword" required>
-                </div>
-                <button type="submit" class="btn btn-primary btn-full">Login</button>
-            </form>
-            <p class="auth-switch">Don't have an account? <a href="#" onclick="showRegister()">Register</a></p>
-        </div>
+        <footer class="site-footer" id="siteFooter"><a class="brand" href="#home"><span class="brand-mark">w.</span><span class="brand-name">wiz<span>ai</span></span></a><span>Thoughtful automation for real conversations.</span><span>WIZ AI PRO</span></footer>
     </div>
 
-    <!-- Register Modal -->
-    <div class="modal hidden" id="registerModal">
-        <div class="modal-content">
-            <button class="modal-close" onclick="closeModals()">×</button>
-            <h2 class="modal-title">Create Account</h2>
-            <form class="auth-form" onsubmit="handleRegister(event)">
-                <div class="input-group">
-                    <label>Username</label>
-                    <input type="text" id="regUsername" required>
-                </div>
-                <div class="input-group">
-                    <label>Email</label>
-                    <input type="email" id="regEmail" required>
-                </div>
-                <div class="input-group">
-                    <label>Password</label>
-                    <input type="password" id="regPassword" required>
-                </div>
-                <button type="submit" class="btn btn-primary btn-full">Create Account</button>
-            </form>
-            <p class="auth-switch">Already have an account? <a href="#" onclick="showLogin()">Login</a></p>
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+    <div class="modal hidden" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <div class="modal-backdrop" onclick="closeModals()"></div>
+        <div class="modal-content"><button class="modal-close" type="button" onclick="closeModals()" aria-label="Close">×</button><span class="modal-mark">w.</span><p class="eyebrow">WELCOME BACK</p><h2 class="modal-title" id="loginTitle">Pick up where<br>you left off.</h2>
+            <form class="auth-form" onsubmit="handleLogin(event)"><div class="input-group"><label for="loginUsername">Username or email</label><input type="text" id="loginUsername" autocomplete="username" required></div><div class="input-group"><label for="loginPassword">Password</label><input type="password" id="loginPassword" autocomplete="current-password" required></div><button type="submit" class="btn btn-dark btn-full">Log in <span>↗</span></button></form>
+            <p class="auth-switch">New to Wiz? <a href="#" onclick="showRegister();return false;">Create an account</a></p>
         </div>
     </div>
-
+    <div class="modal hidden" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="registerTitle">
+        <div class="modal-backdrop" onclick="closeModals()"></div>
+        <div class="modal-content"><button class="modal-close" type="button" onclick="closeModals()" aria-label="Close">×</button><span class="modal-mark">w.</span><p class="eyebrow">START FRESH</p><h2 class="modal-title" id="registerTitle">Your workspace<br>starts here.</h2>
+            <form class="auth-form" onsubmit="handleRegister(event)"><div class="input-group"><label for="regUsername">Username</label><input type="text" id="regUsername" autocomplete="username" required></div><div class="input-group"><label for="regEmail">Email</label><input type="email" id="regEmail" autocomplete="email" required></div><div class="input-group"><label for="regPassword">Password</label><input type="password" id="regPassword" autocomplete="new-password" minlength="8" required></div><button type="submit" class="btn btn-dark btn-full">Create my account <span>↗</span></button></form>
+            <p class="auth-switch">Already have an account? <a href="#" onclick="showLogin();return false;">Log in</a></p>
+        </div>
+    </div>
     <script src="app.js"></script>
 </body>
 </html>
