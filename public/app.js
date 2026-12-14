@@ -290,6 +290,7 @@ function loadSavedSettings() {
     setChecked('settingAutoRead', settings.autoRead);
     setChecked('settingPrivateAutoReply', settings.privateChatAutoReply);
     setChecked('settingGroupAutoReply', settings.groupAutoReply);
+    setChecked('settingCommandReactions', settings.commandReactionsEnabled !== false);
     const personality = document.getElementById('settingPersonality');
     if (personality) personality.value = settings.personality || 'friendly';
     const instructions = document.getElementById('settingSystemInstructions');
@@ -744,6 +745,7 @@ async function saveSettings() {
         groupAutoReply: Boolean(document.getElementById('settingGroupAutoReply')?.checked),
         personality: document.getElementById('settingPersonality')?.value || 'friendly',
         systemInstructions: document.getElementById('settingSystemInstructions')?.value || '',
+        commandReactionsEnabled: Boolean(document.getElementById('settingCommandReactions')?.checked),
         allowedChats: (document.getElementById('settingAllowedChats')?.value || '')
             .split(',').map(value => value.trim()).filter(Boolean)
     };

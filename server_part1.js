@@ -140,10 +140,10 @@ Your WhatsApp is now linked and the bot is ready.
 Send .menu in this chat to see the available commands.`;
 
     await sock.sendMessage(jid, { text: welcomeText });
-    console.log(`[${userId}] ✅ Welcome sent to ${jid}`);
+    console.log(`[${userId}] ✅ WhatsApp welcome message sent`);
 
   } catch (err) {
-    console.error(`[${userId}] Welcome failed:`, err.message);
+    console.error(`[${userId}] WhatsApp welcome message failed (${err.name || 'Error'})`);
   }
 }
 

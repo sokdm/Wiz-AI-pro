@@ -2,6 +2,7 @@ const { handleAIResponse, sendStreamResponse, sendWelcomeMessage, activeSessions
 const User = require('./models/User');
 const { commands, antilinkGroups, welcomeGroups, goodbyeGroups, getGroupMetadata, isAdmin, reply, antispamGroups, spamTracker, isBanned, getWarnings, filters } = require('./commands');
 const { PIDGIN_RESPONSES, detectIntent, getRandomResponse, checkFilterAndKick } = require('./commands_part7');
+const { reactToSuccessfulCommand } = require('./services/command-reactions');
 
 const userAIContexts = new Map();
 const userLastResponseTime = new Map();
@@ -215,6 +216,7 @@ function setupMessageHandler(sock, sessionId, userId) {
             user.stats.xp += 10;
             user.stats.commandsUsed = (user.stats.commandsUsed || 0) + 1;
             await user.save();
+            reactToSuccessfulCommand(sock, msg, user, cmd, result, commands[cmd]);
 
           } catch (err) {
             console.error(`[${sessionId}] Command ${cmd} error:`, err);

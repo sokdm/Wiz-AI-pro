@@ -29,7 +29,8 @@ app.post('/api/auth/register', async (req, res) => {
         welcomeMessage: true,
         antiDelete: false,
         autoRead: true,
-        aiMode: true
+        aiMode: true,
+        commandReactionsEnabled: true
       }
     });
     await user.save();
@@ -202,7 +203,7 @@ app.post('/api/whatsapp/settings', authMiddleware, async (req, res) => {
     const {
       autoReply, welcomeMessage, antiDelete, autoRead, aiMode,
       privateChatAutoReply, groupAutoReply, personality,
-      systemInstructions, allowedChats
+      systemInstructions, allowedChats, commandReactionsEnabled
     } = req.body;
     const allowed = Array.isArray(allowedChats)
       ? allowedChats.filter(jid => typeof jid === 'string').slice(0, 100)
@@ -217,7 +218,10 @@ app.post('/api/whatsapp/settings', authMiddleware, async (req, res) => {
       'botSettings.groupAutoReply': groupAutoReply,
       'botSettings.personality': personality,
       'botSettings.systemInstructions': systemInstructions,
-      'botSettings.allowedChats': allowed
+      'botSettings.allowedChats': allowed,
+      'botSettings.commandReactionsEnabled': typeof commandReactionsEnabled === 'boolean'
+        ? commandReactionsEnabled
+        : req.user.botSettings.commandReactionsEnabled !== false
     });
     const user = await User.findById(req.user._id);
     res.json({ message: 'Settings updated', botSettings: user.botSettings });

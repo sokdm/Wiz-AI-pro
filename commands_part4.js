@@ -1,6 +1,7 @@
 const axios = require('axios');
 const { openRouterChat, publicError } = require('./services/openrouter');
 const { commands, registerCommand, reply } = require('./commands_part1');
+const { buildCommandMenu, buildCommandHelp } = require('./services/command-menu');
 
 // Helper function for AI responses (duplicate here to avoid circular dependency)
 async function handleAIResponse(prompt, context = 'general') {
@@ -178,123 +179,9 @@ registerCommand('stats', async (sock, msg, args, user) => {
   return `📊 *Bot Stats*\nCommands: 100+\nUptime: ${Math.floor(process.uptime() / 3600)}h ${Math.floor((process.uptime() % 3600) / 60)}m\nMemory: ${Math.round(process.memoryUsage().heapUsed / 1024 / 1024)}MB`;
 }, { category: 'owner' });
 
-// 51. Help - UPDATED WITH ALL COMMANDS
+// 51. Help - reflects commands registered by the active command modules and plugins.
 registerCommand('help', async (sock, msg, args, user) => {
-  let text = `🤖 *WIZ AI PRO - FULL COMMAND LIST*\n\n`;
-  
-  text += `*👥 GROUP MANAGEMENT*\n`;
-  text += `• .tagall - Mention all members\n`;
-  text += `• .hidetag - Hidden mention all\n`;
-  text += `• .kick @user - Remove member\n`;
-  text += `• .add <number> - Add member\n`;
-  text += `• .promote @user - Make admin\n`;
-  text += `• .demote @user - Remove admin\n`;
-  text += `• .setname <name> - Change group name\n`;
-  text += `• .setdesc <desc> - Change description\n`;
-  text += `• .groupinfo - Show group info\n`;
-  text += `• .link - Get invite link\n`;
-  text += `• .revoke - Reset invite link\n`;
-  text += `• .antilink on/off - Toggle link blocker\n`;
-  text += `• .welcome on/off - Toggle welcome msg\n`;
-  text += `• .goodbye on/off - Toggle goodbye msg\n`;
-  text += `• .mute - Only admins can speak\n`;
-  text += `• .unmute - Everyone can speak\n`;
-  text += `• .delete - Reply to delete message\n`;
-  text += `• .tagadmin - Mention all admins\n`;
-  text += `• .everyone - Alternative tag all\n\n`;
-  
-  text += `*🛡️ MODERATION*\n`;
-  text += `• .warn @user [reason] - Add warning\n`;
-  text += `• .unwarn @user - Remove warning\n`;
-  text += `• .warnings [@user] - Check warnings\n`;
-  text += `• .ban @user - Ban permanently\n`;
-  text += `• .unban @user - Unban user\n`;
-  text += `• .banlist - List banned users\n`;
-  text += `• .filter add/remove/list <word> - Word filter\n`;
-  text += `• .antispam on/off - Auto-mute spammers\n\n`;
-  
-  text += `*🤖 AI & SMART TOOLS*\n`;
-  text += `• .ai <question> - Ask AI anything\n`;
-  text += `• .gpt <question> - Same as .ai\n`;
-  text += `• .imagine <prompt> - Generate AI image\n`;
-  text += `• .translate <lang> <text> - Translate text\n`;
-  text += `• .summarize <text> - Summarize long text\n`;
-  text += `• .chatbot on/off - Auto-reply mode\n`;
-  text += `• .remind <time> <msg> - Set reminder\n`;
-  text += `• .ocr - Reply to image for text\n`;
-  text += `• .tts <lang> <text> - Text to speech\n`;
-  text += `• .anime <name> - Search anime info\n\n`;
-  
-  text += `*💰 ECONOMY*\n`;
-  text += `• .balance - Check your money\n`;
-  text += `• .daily - Claim daily reward\n`;
-  text += `• .deposit <amount> - Wallet → Bank\n`;
-  text += `• .withdraw <amount> - Bank → Wallet\n`;
-  text += `• .transfer @user <amount> - Send money\n`;
-  text += `• .top - Richest users\n`;
-  text += `• .level - Your XP/Level\n`;
-  text += `• .leaderboard - Top levels\n\n`;
-  
-  text += `*🎮 GAMES*\n`;
-  text += `• .slot <bet> - Slot machine\n`;
-  text += `• .roulette <bet> - Russian roulette\n`;
-  text += `• .trivia - Quiz game\n`;
-  text += `• .tictactoe @user - Start Tic-Tac-Toe\n`;
-  text += `• .move <1-9> - Make your move\n`;
-  text += `• .rps <rock/paper/scissors> - Rock Paper Scissors\n\n`;
-  
-  text += `*😂 FUN*\n`;
-  text += `• .joke - Random joke\n`;
-  text += `• .quote - Inspirational quote\n`;
-  text += `• .roll [sides] - Roll dice\n`;
-  text += `• .flip - Coin flip\n`;
-  text += `• .choose <opt1,opt2> - Random picker\n`;
-  text += `• .rate <thing> - Rate 1-10\n`;
-  text += `• .gaycheck [@user] - Random %\n`;
-  text += `• .marry @user - Propose\n`;
-  text += `• .acceptmarry - Accept proposal\n`;
-  text += `• .divorce - End marriage\n\n`;
-  
-  text += `*🛠️ UTILITY*\n`;
-  text += `• .ping - Bot speed\n`;
-  text += `• .uptime - Bot uptime\n`;
-  text += `• .serverinfo - System info\n`;
-  text += `• .calc <expression> - Calculator\n`;
-  text += `• .convert <amt> <from> <to> - Convert units\n`;
-  text += `• .qr <text> - Generate QR code\n`;
-  text += `• .shorten <url> - Shorten URL\n`;
-  text += `• .password [length] - Generate password\n`;
-  text += `• .whois <domain> - Domain lookup\n`;
-  text += `• .weather/.wether <city> - Weather info\n`;
-  text += `• .news - Latest news\n`;
-  text += `• .crypto [coin] - Crypto prices\n\n`;
-  
-  text += `*📺 MEDIA DOWNLOAD*\n`;
-  text += `• .sticker - Reply image to sticker\n`;
-  text += `• .toimg - Reply sticker to image\n`;
-  text += `• .vv - View once media\n`;
-  text += `• .save - Save media\n`;
-  text += `• .play <song> - Play music\n`;
-  text += `• .ytsearch <query> - YouTube search\n`;
-  text += `• .tiktok <url> - Download TikTok\n`;
-  text += `• .ig <url> - Download Instagram\n`;
-  text += `• .fb <url> - Download Facebook\n`;
-  text += `• .x <url> - Download Twitter/X\n`;
-  text += `• .lyrics <song> - Song lyrics\n`;
-  text += `• .spotify <song> - Spotify search\n`;
-  text += `• .pinterest <query> - Pinterest search\n\n`;
-  
-  text += `*👑 OWNER ONLY*\n`;
-  text += `• .broadcast <msg> - Message all groups\n`;
-  text += `• .setpp - Reply to image for PP\n`;
-  text += `• .block @user - Block user\n`;
-  text += `• .unblock @user - Unblock user\n`;
-  text += `• .stats - Bot statistics\n\n`;
-  
-  text += `📢 *Join Channel:*\nhttps://whatsapp.com/channel/0029VbCOs0vGU3BI6SYsDf17\n\n`;
-  text += `⚡ _Powered by Wiz AI Pro_`;
-
-  return text;
+  return args.length ? buildCommandHelp(commands, args[0]) : buildCommandMenu(commands);
 }, { category: 'utility' });
 
 // 52. Menu - Alias for help

@@ -29,7 +29,8 @@ const userSchema = new mongoose.Schema({
     welcomeMessage: { type: Boolean, default: true },
     antiDelete: { type: Boolean, default: false },
     autoRead: { type: Boolean, default: true },
-    aiMode: { type: Boolean, default: false }
+    aiMode: { type: Boolean, default: false },
+    commandReactionsEnabled: { type: Boolean, default: true }
   },
   serverSelection: {
     serverId: { type: String, default: 'server-one' },

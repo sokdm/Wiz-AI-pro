@@ -7,6 +7,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const cheerio = require('cheerio');
 const ytdl = require('@distube/ytdl-core');
 const { pipeline } = require('stream/promises');
+const { sendGroupTagall } = require('./services/group-tagall');
 
 const commands = {};
 const antilinkGroups = new Set();
@@ -58,21 +59,9 @@ registerCommand('tagall', async (sock, msg, args, user) => {
       return '❌ This command only works in groups!';
     }
     
-    const participants = group.participants;
-    let text = args.join(' ') || '👋 Attention everyone!';
-    text += '\n\n';
-    
-    const emojis = ['🔥', '⚡', '🎯', '💎', '🚀', '⭐', '💪', '👑', '🎉', '✨', '🌟', '💫', '🎊', '🎁', '🎀'];
-    
-    participants.forEach((p, i) => {
-      text += `${emojis[i % emojis.length]} @${p.id.split('@')[0]}\n`;
-    });
-    
-    await sock.sendMessage(msg.key.remoteJid, {
-      text,
-      mentions: participants.map(p => p.id)
-    });
-    
+    const participants = group.participants || [];
+    const result = await sendGroupTagall(sock, msg, participants, args.join(' ') || '👋 Attention everyone!');
+    if (!result.sent) return '❌ This group has no mentionable members.';
     return null;
   } catch (err) {
     console.error('Tagall error:', err);
@@ -322,14 +311,25 @@ registerCommand('tagadmin', async (sock, msg, args, user) => {
 // 20. Everyone
 registerCommand('everyone', async (sock, msg, args, user) => {
   const group = await getGroupMetadata(sock, msg.key.remoteJid);
+  if (!group) return '❌ This command only works in groups!';
   const text = args.join(' ') || '📢 @everyone';
-  
-  await sock.sendMessage(msg.key.remoteJid, {
-    text,
-    mentions: group.participants.map(p => p.id)
-  });
-  return null;
+  try {
+    const result = await sendGroupTagall(sock, msg, group.participants || [], text);
+    if (!result.sent) return '❌ This group has no mentionable members.';
+    return null;
+  } catch (err) {
+    console.error('Everyone tag error:', err);
+    return '❌ Failed to mention group members.';
+  }
 }, { category: 'group', adminOnly: true });
+
+registerCommand('commandreactions', async (sock, msg, args, user) => {
+  const action = args[0]?.toLowerCase();
+  if (!['on', 'off'].includes(action)) return '❌ Usage: .commandreactions on/off';
+  user.botSettings.commandReactionsEnabled = action === 'on';
+  await user.save();
+  return `✅ Command reactions ${action === 'on' ? 'enabled' : 'disabled'}.`;
+}, { category: 'owner', ownerOnly: true });
 
 module.exports = {
   commands,
