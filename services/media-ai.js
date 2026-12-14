@@ -31,6 +31,19 @@ function imageBufferToDataUrl(buffer, mimeType = 'image/jpeg') {
   return `data:${mimeType};base64,${buffer.toString('base64')}`;
 }
 
+function isProtectedContentRejection(error) {
+  const providerError = error.response?.data?.error;
+  const details = [
+    error.message,
+    error.publicMessage,
+    error.response?.data?.message,
+    typeof providerError === 'string' ? providerError : providerError?.message
+  ];
+  return details.some(detail =>
+    typeof detail === 'string' && /protected[\s_-]+content/i.test(detail)
+  );
+}
+
 async function sendOpenRouterImage(sock, msg, prompt, inputReferences) {
   await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating with OpenRouter...' }, { quoted: msg });
   const result = await openRouterImage({ prompt, inputReferences });
@@ -92,7 +105,15 @@ function registerMediaAICommands({ commands, registerCommand }) {
       generationJobs.set(jobId, { status: 'completed', jobId: result.jobId, completedAt: Date.now(), usage: result.usage });
       return null;
     } catch (error) {
-      generationJobs.set(jobId, { status: 'failed', error: error.message, completedAt: Date.now() });
+      const protectedContent = isProtectedContentRejection(error);
+      generationJobs.set(jobId, {
+        status: 'failed',
+        error: protectedContent ? 'protected_content_moderation' : error.message,
+        completedAt: Date.now()
+      });
+      if (protectedContent) {
+        return '❌ The video provider blocked this request under its protected-content safeguards. I can’t override that restriction. Try an original concept without protected characters, brands, or clips.';
+      }
       return `❌ ${error.publicMessage || error.message || 'OpenRouter video generation failed.'}`;
     }
   }, { category: 'media' });
