@@ -217,6 +217,11 @@ registerCommand('vv', async (sock, msg, args, user) => {
       return '❌ Not a view-once message! Reply to a view-once photo/video/audio.';
     }
 
+    const viewOnceMedia = image || video || audio;
+    if (!viewOnceMedia.mediaKey?.length) {
+      return '❌ WhatsApp did not provide the media key for this view-once message. Ask the sender to resend it as regular media.';
+    }
+
     const buffer = await downloadQuotedMedia(sock, msg, contextInfo, normalizedMessage);
 
     if (!buffer) {

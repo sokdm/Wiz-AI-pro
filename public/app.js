@@ -4,14 +4,41 @@ let currentUser = null;
 let currentSessionId = null;
 let statusCheckInterval = null;
 let countdownInterval = null;
+let relinkFormOpen = false;
 
 document.addEventListener('DOMContentLoaded', () => {
+    setupThemeToggle();
     setupNavigation();
     setupCommandCategories();
     setupAutoReplyToggle();
     if (currentToken) loadUser();
     else loadCommands();
 });
+
+function setupThemeToggle() {
+    const savedTheme = document.documentElement.dataset.theme;
+    setTheme(savedTheme === 'dark' ? 'dark' : 'light', false);
+    document.getElementById('themeToggle')?.addEventListener('click', () => {
+        setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+}
+
+function setTheme(theme, persist = true) {
+    document.documentElement.dataset.theme = theme;
+    const isDark = theme === 'dark';
+    const toggle = document.getElementById('themeToggle');
+    const icon = document.getElementById('themeIcon');
+    const label = document.getElementById('themeLabel');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (toggle) {
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggle.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} mode`);
+    }
+    if (icon) icon.textContent = isDark ? '☀' : '☾';
+    if (label) label.textContent = isDark ? 'Light mode' : 'Dark mode';
+    if (metaTheme) metaTheme.content = isDark ? '#111a14' : '#f5f2e9';
+    if (persist) localStorage.setItem('wizTheme', theme);
+}
 
 async function apiRequest(path, options = {}) {
     const headers = { ...(options.headers || {}) };
@@ -94,12 +121,33 @@ function closeModals() {
     document.querySelectorAll('.modal').forEach(modal => modal.classList.add('hidden'));
 }
 
+function setButtonLoading(button, isLoading, loadingText = '') {
+    if (!button) return;
+    if (isLoading) {
+        if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
+        button.disabled = true;
+        button.classList.add('is-loading');
+        button.setAttribute('aria-busy', 'true');
+        button.innerHTML = `<span class="button-spinner" aria-hidden="true"></span><span>${loadingText}</span>`;
+        return;
+    }
+    button.disabled = false;
+    button.classList.remove('is-loading');
+    button.removeAttribute('aria-busy');
+    if (button.dataset.originalHtml) {
+        button.innerHTML = button.dataset.originalHtml;
+        delete button.dataset.originalHtml;
+    }
+}
+
 async function handleLogin(event) {
     event.preventDefault();
     const username = document.getElementById('loginUsername')?.value.trim();
     const password = document.getElementById('loginPassword')?.value;
     if (!username || !password) return showToast('Enter your username and password.', 'error');
 
+    const submitButton = document.getElementById('loginSubmit');
+    setButtonLoading(submitButton, true, 'Signing in…');
     try {
         const data = await apiRequest('/auth/login', {
             method: 'POST',
@@ -112,6 +160,8 @@ async function handleLogin(event) {
         await loadWhatsAppStatus();
     } catch (error) {
         showToast(`Login failed: ${error.message}`, 'error');
+    } finally {
+        setButtonLoading(submitButton, false);
     }
 }
 
@@ -122,6 +172,8 @@ async function handleRegister(event) {
     const password = document.getElementById('regPassword')?.value;
     if (!username || !email || !password) return showToast('Complete all fields to create your account.', 'error');
 
+    const submitButton = document.getElementById('registerSubmit');
+    setButtonLoading(submitButton, true, 'Creating account…');
     try {
         const data = await apiRequest('/auth/register', {
             method: 'POST',
@@ -134,6 +186,8 @@ async function handleRegister(event) {
         await loadUser();
     } catch (error) {
         showToast(`Registration failed: ${error.message}`, 'error');
+    } finally {
+        setButtonLoading(submitButton, false);
     }
 }
 
@@ -286,17 +340,62 @@ function updatePhoneExample() {
     if (example) example.textContent = examples[country] || 'Enter your phone number.';
 }
 
+function prefillSavedPhone() {
+    const phone = String(currentUser?.whatsappSession?.phone || '').replace(/\D/g, '');
+    if (!phone) return;
+    const countrySelect = document.getElementById('countryCode');
+    const phoneInput = document.getElementById('phoneInput');
+    if (!countrySelect || !phoneInput) return;
+
+    const matchingCountry = Array.from(countrySelect.options)
+        .filter(option => option.value !== 'other')
+        .sort((a, b) => b.value.length - a.value.length)
+        .find(option => phone.startsWith(option.value));
+    if (matchingCountry) {
+        countrySelect.value = matchingCountry.value;
+        phoneInput.value = phone.slice(matchingCountry.value.length);
+    } else {
+        countrySelect.value = 'other';
+        phoneInput.value = phone;
+    }
+    updatePhoneExample();
+}
+
+function beginRelink() {
+    if (!currentUser?.whatsappSession?.sessionId) {
+        showToast('There is no saved WhatsApp session to relink.', 'error');
+        return;
+    }
+    if (!window.confirm('Relinking replaces the saved WhatsApp session and starts a new device pairing. Your WIZ AI PRO account stays signed in. Continue?')) {
+        return;
+    }
+
+    relinkFormOpen = true;
+    prefillSavedPhone();
+    document.getElementById('pairingFormTitle').textContent = 'Relink your WhatsApp';
+    document.getElementById('pairingFormDescription').textContent = 'Enter your number to create a fresh pairing code.';
+    document.getElementById('relinkNotice')?.classList.remove('hidden');
+    document.getElementById('cancelRelinkButton')?.classList.remove('hidden');
+    updateWhatsAppStatus('disconnected', false, true, currentUser.whatsappSession.phone);
+}
+
+function cancelRelink() {
+    relinkFormOpen = false;
+    document.getElementById('pairingFormTitle').textContent = 'Link your WhatsApp';
+    document.getElementById('pairingFormDescription').textContent = 'Enter your number to create a secure pairing code.';
+    document.getElementById('relinkNotice')?.classList.add('hidden');
+    document.getElementById('cancelRelinkButton')?.classList.add('hidden');
+    updateWhatsAppStatus('disconnected', false, true, currentUser?.whatsappSession?.phone);
+}
+
 async function startPairing() {
     const countryCode = document.getElementById('countryCode')?.value;
     const phoneInput = document.getElementById('phoneInput')?.value || '';
     const digits = phoneInput.replace(/\D/g, '');
     if (digits.length < 7) return showToast('Enter a valid phone number.', 'error');
     const phoneNumber = countryCode === 'other' ? digits : countryCode + digits;
-    const button = document.querySelector('#connectionForm .btn');
-    if (button) {
-        button.disabled = true;
-        button.textContent = 'Starting secure pairing…';
-    }
+    const button = document.getElementById('startPairingButton');
+    setButtonLoading(button, true, 'Starting secure pairing…');
 
     try {
         const data = await apiRequest('/whatsapp/pair', {
@@ -311,6 +410,7 @@ async function startPairing() {
             phone: phoneNumber,
             connected: false
         };
+        relinkFormOpen = false;
         preparePairingResult();
         startCountdown();
         startStatusCheck(data.sessionId);
@@ -318,10 +418,7 @@ async function startPairing() {
     } catch (error) {
         showToast(`Could not start pairing: ${error.message}`, 'error');
     } finally {
-        if (button) {
-            button.disabled = false;
-            button.innerHTML = 'Generate pairing code <span>↗</span>';
-        }
+        setButtonLoading(button, false);
     }
 }
 
@@ -330,10 +427,12 @@ function preparePairingResult() {
     document.getElementById('connectionActions')?.classList.add('hidden');
     document.getElementById('connectionResult')?.classList.remove('hidden');
     const code = document.getElementById('pairingCode');
+    const copyButton = document.getElementById('copyPairingCodeButton');
     const qr = document.getElementById('qrImage');
     const qrLoading = document.getElementById('qrLoading');
     const connectionText = document.getElementById('connectionText');
     if (code) code.textContent = '········';
+    if (copyButton) copyButton.disabled = true;
     if (qr) {
         qr.src = '';
         qr.classList.add('hidden');
@@ -368,8 +467,10 @@ function startStatusCheck(sessionId) {
         attempts += 1;
         if (attempts > 90) {
             clearInterval(statusCheckInterval);
+            clearInterval(countdownInterval);
             const text = document.getElementById('connectionText');
-            if (text) text.textContent = 'Still waiting. You can reconnect and check again.';
+            if (text) text.textContent = 'Connection timed out. Reconnect or relink your device to try again.';
+            updateWhatsAppStatus('disconnected', false, true, currentUser?.whatsappSession?.phone);
             return;
         }
 
@@ -381,6 +482,8 @@ function startStatusCheck(sessionId) {
             const text = document.getElementById('connectionText');
             if (data.pairingCode && code) {
                 code.textContent = data.pairingCode;
+                const copyButton = document.getElementById('copyPairingCodeButton');
+                if (copyButton) copyButton.disabled = false;
                 if (text) text.textContent = 'Pairing code ready. Enter it in WhatsApp.';
                 showResultTab('code');
             }
@@ -391,7 +494,10 @@ function startStatusCheck(sessionId) {
                 if (qrLoading) qrLoading.classList.add('hidden');
             }
             if (data.status === 'disconnected' && !data.connected) {
-                if (text && attempts > 1) text.textContent = 'Connection paused. Reconnect to try again.';
+                clearInterval(statusCheckInterval);
+                clearInterval(countdownInterval);
+                updateWhatsAppStatus('disconnected', false, true, data.phone);
+                showToast('WhatsApp could not connect. Reconnect or relink your device to try again.', 'error');
             }
             if (data.connected) {
                 clearInterval(statusCheckInterval);
@@ -443,7 +549,9 @@ function updateWhatsAppStatus(status, connected, hasSession, phone) {
     const form = document.getElementById('connectionForm');
     const result = document.getElementById('connectionResult');
     const reconnectButton = document.getElementById('reconnectButton');
+    const relinkButton = document.getElementById('relinkButton');
     const disconnectButton = document.getElementById('disconnectButton');
+    const connectedWelcome = document.getElementById('connectedWelcome');
 
     const isConnecting = status === 'connecting' || status === 'qr_ready';
     const label = connected ? 'Connected' : (isConnecting ? 'Connecting' : (hasSession ? 'Paused' : 'Offline'));
@@ -458,11 +566,13 @@ function updateWhatsAppStatus(status, connected, hasSession, phone) {
     if (overviewPhone) overviewPhone.textContent = connected ? safePhone : (hasSession ? `${safePhone} · Saved session` : 'Link a WhatsApp device to get started.');
     if (savedPhone) savedPhone.textContent = phone ? `+${String(phone).replace(/\D/g, '')}` : 'Saved WhatsApp device';
     if (description) description.textContent = connected ? 'Your bot is active on WhatsApp.' : 'Your dashboard login and device credentials are preserved.';
-    if (actions) actions.classList.toggle('hidden', !hasSession || isConnecting);
-    if (form) form.classList.toggle('hidden', hasSession || isConnecting);
+    if (actions) actions.classList.toggle('hidden', !hasSession || isConnecting || relinkFormOpen);
+    if (form) form.classList.toggle('hidden', isConnecting || (hasSession && !relinkFormOpen));
     if (result) result.classList.toggle('hidden', !isConnecting);
     if (reconnectButton) reconnectButton.classList.toggle('hidden', connected || isConnecting);
+    if (relinkButton) relinkButton.classList.toggle('hidden', connected || isConnecting);
     if (disconnectButton) disconnectButton.classList.toggle('hidden', !connected && !isConnecting);
+    if (connectedWelcome) connectedWelcome.classList.toggle('hidden', !connected);
     if (overviewChip) {
         overviewChip.classList.remove('status-offline', 'status-disconnected', 'status-connecting');
         if (!connected) overviewChip.classList.add(isConnecting ? 'status-connecting' : 'status-disconnected');
@@ -483,10 +593,7 @@ function updateWhatsAppStatus(status, connected, hasSession, phone) {
 
 async function reconnectWhatsApp() {
     const button = document.getElementById('reconnectButton');
-    if (button) {
-        button.disabled = true;
-        button.textContent = 'Reconnecting…';
-    }
+    setButtonLoading(button, true, 'Reconnecting…');
     try {
         const data = await apiRequest('/whatsapp/reconnect', { method: 'POST' });
         currentSessionId = data.sessionId || currentSessionId;
@@ -499,10 +606,7 @@ async function reconnectWhatsApp() {
     } catch (error) {
         showToast(`Reconnect failed: ${error.message}`, 'error');
     } finally {
-        if (button) {
-            button.disabled = false;
-            button.innerHTML = 'Reconnect WhatsApp <span>↗</span>';
-        }
+        setButtonLoading(button, false);
     }
 }
 
@@ -531,6 +635,34 @@ async function disconnectWhatsApp() {
 
 function cancelPairing() {
     disconnectWhatsApp();
+}
+
+async function copyPairingCode() {
+    const code = document.getElementById('pairingCode')?.textContent.trim();
+    if (!code || code.includes('·')) {
+        showToast('Your pairing code is not ready yet.', 'error');
+        return;
+    }
+
+    try {
+        if (navigator.clipboard?.writeText && window.isSecureContext) {
+            await navigator.clipboard.writeText(code);
+        } else {
+            const field = document.createElement('textarea');
+            field.value = code;
+            field.setAttribute('readonly', '');
+            field.style.position = 'fixed';
+            field.style.opacity = '0';
+            document.body.appendChild(field);
+            field.select();
+            const copied = document.execCommand('copy');
+            field.remove();
+            if (!copied) throw new Error('Clipboard access is unavailable.');
+        }
+        showToast('Pairing code copied.');
+    } catch (error) {
+        showToast('Could not copy the code. Select it and copy it manually.', 'error');
+    }
 }
 
 function showResultTab(tab) {

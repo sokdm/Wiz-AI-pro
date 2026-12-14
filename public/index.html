@@ -6,6 +6,12 @@
     <meta name="theme-color" content="#f5f2e9">
     <meta name="description" content="A smarter command center for WhatsApp automation.">
     <title>Wiz AI Pro — WhatsApp, working smarter</title>
+    <script>
+        const savedTheme = localStorage.getItem('wizTheme');
+        if (savedTheme === 'dark' || savedTheme === 'light') {
+            document.documentElement.dataset.theme = savedTheme;
+        }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -31,6 +37,9 @@
                 <span class="user-name" id="userName"></span>
                 <button class="btn btn-text" type="button" onclick="logout()">Log out</button>
             </div>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+                <span id="themeIcon" aria-hidden="true">☾</span><span id="themeLabel">Dark mode</span>
+            </button>
         </nav>
 
         <main class="landing" id="landing">
@@ -207,7 +216,8 @@
                                 <div class="connection-card-head"><div class="connection-brand">w.</div><div><span class="eyebrow">DEVICE STATUS</span><h2 class="status-text" id="connectionTitle">Not connected</h2></div><span class="status-chip status-disconnected" id="connectionStatus"><i class="status-icon"></i><span class="status-label">Offline</span></span></div>
                                 <div class="connection-body">
                                     <div class="connection-form" id="connectionForm">
-                                        <div class="form-intro"><h3>Link your WhatsApp</h3><p>Enter your number to create a secure pairing code.</p></div>
+                                        <div class="form-intro"><h3 id="pairingFormTitle">Link your WhatsApp</h3><p id="pairingFormDescription">Enter your number to create a secure pairing code.</p></div>
+                                        <p class="relink-notice hidden" id="relinkNotice">This replaces the saved WhatsApp session only. Your WIZ AI PRO account stays signed in.</p>
                                         <div class="input-group">
                                             <label for="phoneInput">Phone number</label>
                                             <div class="phone-input-container">
@@ -218,20 +228,28 @@
                                             </div>
                                             <small id="phoneExample">Enter your number without +234.</small>
                                         </div>
-                                        <button class="btn btn-dark btn-full" type="button" onclick="startPairing()">Generate pairing code <span>↗</span></button>
+                                        <div class="pairing-form-actions">
+                                            <button class="btn btn-dark btn-full" id="startPairingButton" type="button" onclick="startPairing()">Generate pairing code <span>↗</span></button>
+                                            <button class="btn btn-outline hidden" id="cancelRelinkButton" type="button" onclick="cancelRelink()">Cancel</button>
+                                        </div>
                                     </div>
                                     <div class="connection-actions hidden" id="connectionActions">
                                         <div class="saved-device"><span class="saved-device-icon">◉</span><div><span class="eyebrow">SAVED DEVICE</span><b id="connectedPhone">WhatsApp device</b><small id="connectionDescription">Your linked-device credentials are saved.</small></div></div>
                                         <div class="connection-buttons">
                                             <button class="btn btn-dark" id="reconnectButton" type="button" onclick="reconnectWhatsApp()">Reconnect WhatsApp <span>↗</span></button>
+                                            <button class="btn btn-outline" id="relinkButton" type="button" onclick="beginRelink()">Relink device</button>
                                             <button class="btn btn-outline" id="disconnectButton" type="button" onclick="disconnectWhatsApp()">Disconnect</button>
                                         </div>
                                         <p class="quiet-note">Disconnect pauses the bot connection only. It will not log you out of this dashboard or unlink your WhatsApp device.</p>
                                     </div>
+                                    <div class="connected-welcome hidden" id="connectedWelcome" role="status">
+                                        <span class="welcome-mark" aria-hidden="true">✓</span>
+                                        <div><strong>Welcome to WIZ AI PRO!</strong><p>Your WhatsApp is linked and ready. Send <code>.menu</code> in WhatsApp to see available commands.</p></div>
+                                    </div>
                                     <div class="connection-result hidden" id="connectionResult">
                                         <div class="pairing-head"><div><span class="eyebrow">PAIRING IN PROGRESS</span><h3>One quick link, then you’re in.</h3></div><button class="btn btn-text" type="button" onclick="cancelPairing()">Cancel</button></div>
                                         <div class="result-tabs"><button class="result-tab active" type="button" onclick="showResultTab('code')">Phone code</button><button class="result-tab" type="button" onclick="showResultTab('qr')">QR code</button></div>
-                                        <div class="result-content" id="codeTab"><div class="pairing-code-box"><span class="eyebrow">YOUR WHATSAPP CODE</span><div class="pairing-code" id="pairingCode">········</div><div class="countdown" id="countdown">Waiting for code…</div></div><ol class="pairing-steps"><li>Open WhatsApp on your phone</li><li>Go to <b>Linked devices</b> in Settings</li><li>Choose <b>Link with phone number</b></li><li>Enter the code shown above</li></ol></div>
+                                        <div class="result-content" id="codeTab"><div class="pairing-code-box"><span class="eyebrow">YOUR WHATSAPP CODE</span><div class="pairing-code" id="pairingCode">········</div><button class="btn btn-outline copy-code-button" id="copyPairingCodeButton" type="button" onclick="copyPairingCode()" disabled>Copy code</button><div class="countdown" id="countdown">Waiting for code…</div></div><ol class="pairing-steps"><li>Open WhatsApp on your phone</li><li>Go to <b>Linked devices</b> in Settings</li><li>Choose <b>Link with phone number</b></li><li>Enter the code shown above</li></ol></div>
                                         <div class="result-content hidden" id="qrTab"><div class="qr-wrapper"><div class="qr-container"><img id="qrImage" src="" alt="WhatsApp pairing QR code" style="display:none;"><div id="qrLoading">Preparing your QR code…</div></div><p>Open WhatsApp → Linked devices → Link a device, then scan this code.</p></div></div>
                                         <div class="connection-progress"><span class="progress-spinner"></span><span id="connectionText">Waiting for WhatsApp…</span></div>
                                     </div>
@@ -294,14 +312,14 @@
     <div class="modal hidden" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
         <div class="modal-backdrop" onclick="closeModals()"></div>
         <div class="modal-content"><button class="modal-close" type="button" onclick="closeModals()" aria-label="Close">×</button><span class="modal-mark">w.</span><p class="eyebrow">WELCOME BACK</p><h2 class="modal-title" id="loginTitle">Pick up where<br>you left off.</h2>
-            <form class="auth-form" onsubmit="handleLogin(event)"><div class="input-group"><label for="loginUsername">Username or email</label><input type="text" id="loginUsername" autocomplete="username" required></div><div class="input-group"><label for="loginPassword">Password</label><input type="password" id="loginPassword" autocomplete="current-password" required></div><button type="submit" class="btn btn-dark btn-full">Log in <span>↗</span></button></form>
+            <form class="auth-form" onsubmit="handleLogin(event)"><div class="input-group"><label for="loginUsername">Username or email</label><input type="text" id="loginUsername" autocomplete="username" required></div><div class="input-group"><label for="loginPassword">Password</label><input type="password" id="loginPassword" autocomplete="current-password" required></div><button type="submit" id="loginSubmit" class="btn btn-dark btn-full">Log in <span>↗</span></button></form>
             <p class="auth-switch">New to Wiz? <a href="#" onclick="showRegister();return false;">Create an account</a></p>
         </div>
     </div>
     <div class="modal hidden" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="registerTitle">
         <div class="modal-backdrop" onclick="closeModals()"></div>
         <div class="modal-content"><button class="modal-close" type="button" onclick="closeModals()" aria-label="Close">×</button><span class="modal-mark">w.</span><p class="eyebrow">START FRESH</p><h2 class="modal-title" id="registerTitle">Your workspace<br>starts here.</h2>
-            <form class="auth-form" onsubmit="handleRegister(event)"><div class="input-group"><label for="regUsername">Username</label><input type="text" id="regUsername" autocomplete="username" required></div><div class="input-group"><label for="regEmail">Email</label><input type="email" id="regEmail" autocomplete="email" required></div><div class="input-group"><label for="regPassword">Password</label><input type="password" id="regPassword" autocomplete="new-password" minlength="8" required></div><button type="submit" class="btn btn-dark btn-full">Create my account <span>↗</span></button></form>
+            <form class="auth-form" onsubmit="handleRegister(event)"><div class="input-group"><label for="regUsername">Username</label><input type="text" id="regUsername" autocomplete="username" required></div><div class="input-group"><label for="regEmail">Email</label><input type="email" id="regEmail" autocomplete="email" required></div><div class="input-group"><label for="regPassword">Password</label><input type="password" id="regPassword" autocomplete="new-password" minlength="8" required></div><button type="submit" id="registerSubmit" class="btn btn-dark btn-full">Create my account <span>↗</span></button></form>
             <p class="auth-switch">Already have an account? <a href="#" onclick="showLogin();return false;">Log in</a></p>
         </div>
     </div>

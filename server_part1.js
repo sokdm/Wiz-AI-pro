@@ -130,47 +130,14 @@ async function sendStreamResponse(sock, remoteJid, text, quotedMsg) {
 async function sendWelcomeMessage(sock, userId, phoneNumber) {
   try {
     let cleanPhone = phoneNumber.toString().replace(/\D/g, '');
-    console.log(`[${userId}] Sending welcome to phone:`, cleanPhone);
-    console.log(`[${userId}] Socket user ID:`, sock.user?.id);
+    if (!cleanPhone) throw new Error('WhatsApp phone number is unavailable');
 
     const jid = `${cleanPhone}@s.whatsapp.net`;
 
-    const welcomeText = `╔═══════════════════════════╗
-║  🤖 WIZ AI PRO 🤖         ║
-║  ⚡ PREMIUM EDITION ⚡     ║
-╚═══════════════════════════╝
+    const welcomeText = `🎉 Welcome to WIZ AI PRO!
 
-🎉 Bot Activated Successfully!
-
-👑 Owner: WISDOM
-📱 Number: ${cleanPhone}
-⏰ Time: ${new Date().toLocaleString()}
-🌟 Status: ONLINE ✅
-
-╔═══════════════════════════╗
-║  📊 BOT STATISTICS        ║
-╠═══════════════════════════╣
-║  • 250+ Commands          ║
-║  • 10 Categories          ║
-║  • AI-Powered             ║
-║  • Smart Auto-Reply       ║
-║  • 24/7 Online            ║
-╚═══════════════════════════╝
-
-✨ CATEGORIES:
-👥 Group | 🛡️ Mod | 🤖 AI
-💰 Economy | 🎮 Games | 😂 Fun
-🛠️ Utility | 📺 Media | 👑 Owner
-
-🚀 QUICK START:
-.menu - All commands
-.help - Command details
-.ping - Check status
-
-📢 Channel: https://whatsapp.com/channel/0029VbCOs0vGU3BI6SYsDf17
-
-⚡ Powered by Wiz AI Pro v3.0
-🤖 Your Ultimate Assistant`;
+Your WhatsApp is now linked and the bot is ready.
+Send .menu in this chat to see the available commands.`;
 
     await sock.sendMessage(jid, { text: welcomeText });
     console.log(`[${userId}] ✅ Welcome sent to ${jid}`);
