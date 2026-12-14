@@ -45,8 +45,6 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
   let stopHeartbeat = () => {};
   let sessionDataForCleanup = null;
   let socketForCleanup = null;
-  let reconnectAttempts = 0;
-  const MAX_RECONNECT_ATTEMPTS = 5;
 
   try {
     if (!isReconnect) {
@@ -175,7 +173,6 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         console.log(`[${sessionId}] ✅ Connected!`);
         sessionData.status = 'connected';
         sessionData.hasConnected = true;
-        reconnectAttempts = 0;
         registerBotSocket(userId, sock);
 
         await User.findByIdAndUpdate(userId, {
@@ -211,64 +208,26 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         }
 
         if (statusCode === 515) {
-          console.log(`[${sessionId}] 🔄 Restart required, recreating connection...`);
-          activeSessions.delete(sessionId);
-          setTimeout(() => {
-            console.log(`[${sessionId}] 🔄 Reconnecting with fresh socket...`);
-            createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
-              console.error(`[${sessionId}] Reconnect failed:`, err);
-            });
-          }, 2000);
-          return;
-        }
-
-        sessionData.status = 'disconnected';
-        await User.findByIdAndUpdate(userId, {
-          'whatsappSession.connected': false
-        });
-
-        if (statusCode === DisconnectReason.loggedOut || statusCode === 403) {
-          console.log(`[${sessionId}] Logged out`);
+          console.log(`[${sessionId}] Restart required, reconnecting with a fresh socket...`);
+        } else if (statusCode === DisconnectReason.loggedOut || statusCode === 403) {
+          console.log(`[${sessionId}] Logged out; automatic reconnect stopped.`);
           activeSessions.delete(sessionId);
           try {
             await fs.remove(sessionDir);
           } catch (e) {}
           return;
+        } else {
+          console.log(`[${sessionId}] Unexpected disconnect; reconnecting this user's saved WhatsApp session immediately...`);
         }
 
-        if (statusCode === 408 || statusCode === DisconnectReason.timedOut) {
-          console.log(`[${sessionId}] ⏰ Connection timeout, attempting reconnect...`);
-          reconnectAttempts++;
-          if (reconnectAttempts <= MAX_RECONNECT_ATTEMPTS) {
-            setTimeout(() => {
-              console.log(`[${sessionId}] 🔄 Reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}...`);
-              createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
-                console.error(`[${sessionId}] Reconnect failed:`, err);
-              });
-            }, 3000 * reconnectAttempts);
-          } else {
-            console.log(`[${sessionId}] Max reconnect attempts reached.`);
-            activeSessions.delete(sessionId);
-          }
-          return;
-        }
-
-        if (statusCode === 428 || statusCode === DisconnectReason.restartRequired) {
-          console.log(`[${sessionId}] Connection closed, attempting reconnect...`);
-          reconnectAttempts++;
-          if (reconnectAttempts <= MAX_RECONNECT_ATTEMPTS) {
-            setTimeout(() => {
-              console.log(`[${sessionId}] 🔄 Reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}...`);
-              createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
-                console.error(`[${sessionId}] Reconnect failed:`, err);
-              });
-            }, 3000 * reconnectAttempts);
-          } else {
-            console.log(`[${sessionId}] Max reconnect attempts reached.`);
-            activeSessions.delete(sessionId);
-          }
-          return;
-        }
+        sessionData.status = 'connecting';
+        await User.findByIdAndUpdate(userId, { 'whatsappSession.connected': false });
+        setTimeout(() => {
+          createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
+            console.error(`[${sessionId}] Immediate reconnect failed:`, err);
+          });
+        }, 0);
+        return;
       } else if (connection === 'connecting') {
         console.log(`[${sessionId}] Connecting...`);
         sessionData.status = 'connecting';
