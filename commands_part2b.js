@@ -1,10 +1,31 @@
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage, normalizeMessageContent } = require('@whiskeysockets/baileys');
+const pino = require('pino');
 const axios = require('axios');
 const fs = require('fs-extra');
 const path = require('path');
 const ffmpeg = require('fluent-ffmpeg');
 const cheerio = require('cheerio');
 const { commands, registerCommand } = require('./commands_part1');
+const mediaLogger = pino({ level: 'silent' });
+
+async function downloadQuotedMedia(sock, msg, contextInfo, quotedMessage) {
+  const message = normalizeMessageContent(quotedMessage) || quotedMessage;
+  const key = {
+    remoteJid: msg.key.remoteJid,
+    id: contextInfo.stanzaId
+  };
+  if (contextInfo.participant) key.participant = contextInfo.participant;
+  const downloadContext = typeof sock.updateMediaMessage === 'function'
+    ? { logger: mediaLogger, reuploadRequest: quoted => sock.updateMediaMessage(quoted) }
+    : undefined;
+
+  return downloadMediaMessage(
+    { key, message },
+    'buffer',
+    {},
+    downloadContext
+  );
+}
 
 // Helper function to download TikTok using alternative API
 async function downloadTikTok(url) {
@@ -179,53 +200,24 @@ registerCommand('toimg', async (sock, msg, args, user) => {
 registerCommand('vv', async (sock, msg, args, user) => {
   try {
     const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
-    
-    if (!contextInfo || !contextInfo.quotedMessage) {
+    const quotedMessage = contextInfo?.quotedMessage;
+    if (!contextInfo || !quotedMessage) {
       return '❌ Reply to a view-once message with .vv';
     }
 
-    const quotedMessage = contextInfo.quotedMessage;
-    
-    const isViewOnceImage = quotedMessage.imageMessage?.viewOnce === true;
-    const isViewOnceVideo = quotedMessage.videoMessage?.viewOnce === true;
-    const isViewOnceAudio = quotedMessage.audioMessage?.viewOnce === true;
+    const normalizedMessage = normalizeMessageContent(quotedMessage) || quotedMessage;
+    const image = normalizedMessage.imageMessage;
+    const video = normalizedMessage.videoMessage;
+    const audio = normalizedMessage.audioMessage;
+    const isViewOnceImage = image?.viewOnce === true;
+    const isViewOnceVideo = video?.viewOnce === true;
+    const isViewOnceAudio = audio?.viewOnce === true;
 
     if (!isViewOnceImage && !isViewOnceVideo && !isViewOnceAudio) {
       return '❌ Not a view-once message! Reply to a view-once photo/video/audio.';
     }
 
-    const mediaMsg = quotedMessage.imageMessage || quotedMessage.videoMessage || quotedMessage.audioMessage;
-    if (!mediaMsg || !mediaMsg.mediaKey) {
-      return '❌ Cannot download: Media key missing or view-once expired!';
-    }
-
-    const participant = contextInfo.participant || msg.key.remoteJid;
-
-    const messageToDownload = {
-      key: {
-        remoteJid: msg.key.remoteJid,
-        id: contextInfo.stanzaId,
-        participant: participant
-      },
-      message: quotedMessage
-    };
-
-    const buffer = await downloadMediaMessage(
-      messageToDownload,
-      'buffer',
-      {},
-      { 
-        logger: { 
-          info: () => {}, 
-          error: () => {}, 
-          debug: () => {}, 
-          warn: () => {}, 
-          trace: () => {}, 
-          fatal: () => {}, 
-          child: () => ({ info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {} }) 
-        } 
-      }
-    );
+    const buffer = await downloadQuotedMedia(sock, msg, contextInfo, normalizedMessage);
 
     if (!buffer) {
       return '❌ Failed to download media!';
@@ -244,8 +236,8 @@ registerCommand('vv', async (sock, msg, args, user) => {
     } else if (isViewOnceAudio) {
       await sock.sendMessage(msg.key.remoteJid, {
         audio: buffer,
-        mimetype: quotedMessage.audioMessage.mimetype || 'audio/mp4',
-        ptt: quotedMessage.audioMessage.ptt || false
+        mimetype: audio.mimetype || 'audio/mp4',
+        ptt: audio.ptt || false
       }, { quoted: msg });
     }
 
@@ -260,11 +252,9 @@ registerCommand('vv', async (sock, msg, args, user) => {
 registerCommand('save', async (sock, msg, args, user) => {
   try {
     const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
-    const messageText = msg.message?.conversation || msg.message?.extendedTextMessage?.text || '';
     
     if (contextInfo && contextInfo.quotedMessage) {
-      const quotedMessage = contextInfo.quotedMessage;
-      const stanzaId = contextInfo.stanzaId;
+      const quotedMessage = normalizeMessageContent(contextInfo.quotedMessage) || contextInfo.quotedMessage;
       
       // Check for view-once
       const isViewOnceImage = quotedMessage.imageMessage?.viewOnce === true;
@@ -273,26 +263,7 @@ registerCommand('save', async (sock, msg, args, user) => {
       
       if (isViewOnceImage || isViewOnceVideo || isViewOnceAudio) {
         const mediaMsg = quotedMessage.imageMessage || quotedMessage.videoMessage || quotedMessage.audioMessage;
-        if (!mediaMsg || !mediaMsg.mediaKey) {
-          return '❌ Cannot save: View-once expired!';
-        }
-        
-        const participant = contextInfo.participant || msg.key.remoteJid;
-        const messageToDownload = {
-          key: {
-            remoteJid: msg.key.remoteJid,
-            id: stanzaId,
-            participant: participant
-          },
-          message: quotedMessage
-        };
-        
-        const buffer = await downloadMediaMessage(
-          messageToDownload,
-          'buffer',
-          {},
-          { logger: { info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {}, child: () => ({ info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {} }) } }
-        );
+        const buffer = await downloadQuotedMedia(sock, msg, contextInfo, quotedMessage);
         
         if (!buffer) return '❌ Failed to download!';
         
@@ -352,27 +323,13 @@ registerCommand('save', async (sock, msg, args, user) => {
       const hasVideo = quotedMessage.videoMessage;
       const hasAudio = quotedMessage.audioMessage;
       const hasDocument = quotedMessage.documentMessage;
+      const hasSticker = quotedMessage.stickerMessage;
       
-      if (!hasImage && !hasVideo && !hasAudio && !hasDocument) {
+      if (!hasImage && !hasVideo && !hasAudio && !hasDocument && !hasSticker) {
         return '❌ No media found!';
       }
 
-      const participant = contextInfo.participant || msg.key.remoteJid;
-      const messageToDownload = {
-        key: {
-          remoteJid: msg.key.remoteJid,
-          id: stanzaId,
-          participant: participant
-        },
-        message: quotedMessage
-      };
-
-      const buffer = await downloadMediaMessage(
-        messageToDownload,
-        'buffer',
-        {},
-        { logger: { info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {}, child: () => ({ info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {} }) } }
-      );
+      const buffer = await downloadQuotedMedia(sock, msg, contextInfo, quotedMessage);
 
       if (!buffer) return '❌ Failed to download!';
 
@@ -383,14 +340,17 @@ registerCommand('save', async (sock, msg, args, user) => {
       } else if (hasAudio) {
         await sock.sendMessage(msg.key.remoteJid, { audio: buffer, mimetype: hasAudio.mimetype || 'audio/mp4', ptt: hasAudio.ptt || false }, { quoted: msg });
       } else if (hasDocument) {
-        await sock.sendMessage(msg.key.remoteJid, { document: buffer, mimetype: hasDocument.mimetype, fileName: hasDocument.fileName || 'saved_file' }, { quoted: msg });
+        await sock.sendMessage(msg.key.remoteJid, { document: buffer, mimetype: hasDocument.mimetype || 'application/octet-stream', fileName: hasDocument.fileName || 'saved_file' }, { quoted: msg });
+      } else if (hasSticker) {
+        await sock.sendMessage(msg.key.remoteJid, { sticker: buffer }, { quoted: msg });
       }
       return null;
     }
     
     // Direct URL in args
-    if (args.length > 0 && args[0].includes('http')) {
-      const url = args[0];
+    const directUrl = args.join(' ').trim();
+    if (/^https?:\/\//i.test(directUrl)) {
+      const url = directUrl;
       try {
         await sock.sendMessage(msg.key.remoteJid, { text: '⬇️ Downloading...' }, { quoted: msg });
         

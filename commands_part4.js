@@ -294,7 +294,7 @@ registerCommand('help', async (sock, msg, args, user) => {
   text += `• .shorten <url> - Shorten URL\n`;
   text += `• .password [length] - Generate password\n`;
   text += `• .whois <domain> - Domain lookup\n`;
-  text += `• .weather <city> - Weather info\n`;
+  text += `• .weather/.wether <city> - Weather info\n`;
   text += `• .news - Latest news\n`;
   text += `• .crypto [coin] - Crypto prices\n\n`;
   

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { openRouterChat, openRouterSpeech, openRouterImage } = require('./services/openrouter');
+const { openRouterChat, openRouterSpeech, openRouterImage, openRouterResponses } = require('./services/openrouter');
 const fs = require('fs-extra');
 const path = require('path');
 const { commands, registerCommand, getGroupMetadata } = require('./commands_part1');
@@ -507,9 +507,9 @@ registerCommand('remind', async (sock, msg, args, user) => {
   return '⏰ Reminder set for ' + timeStr + '!';
 }, { category: 'utility' });
 
-registerCommand('weather', async (sock, msg, args, user) => {
+const weatherCommand = async (sock, msg, args, user) => {
   const city = args.join(' ');
-  if (!city) return '❌ Provide city name';
+  if (!city) return '❌ Usage: .weather <city>';
   try {
     const result = await openRouterResponses({
       input: `Use live web information to report current weather for ${city}. Include location, conditions, temperature with units, humidity, wind, and source links if available. Do not guess or fabricate.`,
@@ -519,7 +519,10 @@ registerCommand('weather', async (sock, msg, args, user) => {
   } catch (error) {
     return `❌ ${error.publicMessage || error.message || 'Live weather unavailable.'}`;
   }
-}, { category: 'utility' });
+};
+
+registerCommand('weather', weatherCommand, { category: 'utility' });
+registerCommand('wether', weatherCommand, { category: 'utility' });
 
 registerCommand('calc', async (sock, msg, args, user) => {
   const expr = args.join(' ');
