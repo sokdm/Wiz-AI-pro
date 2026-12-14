@@ -67,6 +67,12 @@ function historyMessages(conversation) {
     }));
 }
 
+function memoryEnabledFor(user, chatId) {
+  const settings = user?.botSettings || {};
+  const chatSetting = (settings.aiMemoryChatSettings || []).find(item => item.chatId === chatId);
+  return chatSetting ? chatSetting.enabled === true : settings.aiMemoryEnabled === true;
+}
+
 function createAssistant({
   ConversationModel = AiConversation,
   UsageModel = AiUsage,
@@ -133,7 +139,7 @@ function createAssistant({
 
   async function reply({ user, chatId, prompt, task = 'text', taskInstruction = '' }) {
     validateInput(prompt, chatId, user);
-    const useMemory = user.botSettings?.aiMemoryEnabled === true;
+    const useMemory = memoryEnabledFor(user, chatId);
     const conversation = useMemory
       ? await getConversation(ConversationModel, user._id, chatId)
       : null;
@@ -160,7 +166,7 @@ function createAssistant({
 
   async function webReply({ user, chatId, prompt, kind = 'research' }) {
     validateInput(prompt, chatId, user);
-    const useMemory = user.botSettings?.aiMemoryEnabled === true;
+    const useMemory = memoryEnabledFor(user, chatId);
     const conversation = useMemory
       ? await getConversation(ConversationModel, user._id, chatId)
       : null;
@@ -208,12 +214,25 @@ function createAssistant({
     await ConversationModel.deleteOne({ userId: user._id, chatId });
   }
 
-  async function setMemoryEnabled(user, enabled) {
+  async function setMemoryEnabled(user, enabled, chatId) {
     if (!user || typeof user.save !== 'function') {
       throw new Error('The bot account settings could not be updated.');
     }
+    if (typeof enabled !== 'boolean') throw new Error('Memory setting must be on or off.');
     if (!user.botSettings) user.botSettings = {};
-    user.botSettings.aiMemoryEnabled = enabled;
+    if (chatId === undefined) {
+      user.botSettings.aiMemoryEnabled = enabled;
+    } else {
+      if (typeof chatId !== 'string' || !chatId.trim() || chatId.length > 160) {
+        throw new Error('A valid WhatsApp chat is required.');
+      }
+      if (!Array.isArray(user.botSettings.aiMemoryChatSettings)) {
+        user.botSettings.aiMemoryChatSettings = [];
+      }
+      const existing = user.botSettings.aiMemoryChatSettings.find(item => item.chatId === chatId);
+      if (existing) existing.enabled = enabled;
+      else user.botSettings.aiMemoryChatSettings.push({ chatId, enabled });
+    }
     await user.save();
   }
 
@@ -237,5 +256,6 @@ module.exports = {
   getSystemPrompt,
   historyMessages,
   MAX_PROMPT_CHARS,
-  MAX_HISTORY_MESSAGES
+  MAX_HISTORY_MESSAGES,
+  memoryEnabledFor
 };

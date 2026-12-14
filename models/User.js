@@ -25,6 +25,10 @@ const userSchema = new mongoose.Schema({
     customPersonality: { type: String, default: '', maxlength: 500 },
     systemInstructions: { type: String, default: '', maxlength: 4000 },
     aiMemoryEnabled: { type: Boolean, default: false },
+    aiMemoryChatSettings: [{
+      chatId: { type: String, required: true },
+      enabled: { type: Boolean, required: true }
+    }],
     allowedChats: [{ type: String }],
     welcomeMessage: { type: Boolean, default: true },
     antiDelete: { type: Boolean, default: false },

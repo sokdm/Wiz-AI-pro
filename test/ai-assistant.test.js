@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAssistant } = require('../services/ai-assistant');
-const { chatIdFor } = require('../plugins/ai-assistant');
+const { createAssistant, memoryEnabledFor } = require('../services/ai-assistant');
+const aiAssistantPlugin = require('../plugins/ai-assistant');
+const { chatIdFor } = aiAssistantPlugin;
 
 function createConversationStore() {
   const records = new Map();
@@ -121,6 +122,73 @@ test('assistant retains bounded user and assistant turns when memory is enabled'
   assert.equal(savedMessages.length, 12);
   assert.equal(savedMessages[0].content, 'Question 3');
   assert.equal(savedMessages.at(-1).content, 'Answer 8');
+});
+
+test('memory opt-in is scoped to the current private or participant chat', async () => {
+  const store = createConversationStore();
+  const usage = createUsageStore();
+  const assistant = createAssistant({
+    ConversationModel: store,
+    UsageModel: usage,
+    chat: async () => ({ text: 'A response' })
+  });
+  const user = {
+    _id: 'account-1',
+    botSettings: { aiMemoryEnabled: false, aiMemoryChatSettings: [] },
+    async save() {}
+  };
+
+  await assistant.setMemoryEnabled(user, true, 'private@s.whatsapp.net');
+  assert.equal(memoryEnabledFor(user, 'private@s.whatsapp.net'), true);
+  assert.equal(memoryEnabledFor(user, 'another-private@s.whatsapp.net'), false);
+
+  await assistant.reply({
+    user,
+    chatId: 'private@s.whatsapp.net',
+    prompt: 'Remember this'
+  });
+  await assistant.reply({
+    user,
+    chatId: 'another-private@s.whatsapp.net',
+    prompt: 'Do not save this'
+  });
+
+  assert.equal(store.records.has('account-1:private@s.whatsapp.net'), true);
+  assert.equal(store.records.has('account-1:another-private@s.whatsapp.net'), false);
+
+  await assistant.setMemoryEnabled(user, false, 'private@s.whatsapp.net');
+  assert.equal(memoryEnabledFor(user, 'private@s.whatsapp.net'), false);
+});
+
+test('memory controls are user-accessible and change only the invoking chat', async () => {
+  const registered = {};
+  aiAssistantPlugin.register({
+    registerCommand(name, handler, options) {
+      registered[name] = { handler, ...options };
+    }
+  });
+
+  for (const name of ['memory', 'mymemory', 'clearchat']) {
+    assert.equal(registered[name].ownerOnly, undefined);
+  }
+  assert.equal(registered.setpersonality.ownerOnly, true);
+
+  const user = {
+    _id: 'account-1',
+    botSettings: { aiMemoryEnabled: false, aiMemoryChatSettings: [] },
+    async save() {}
+  };
+  const response = await registered.memory.handler(
+    null,
+    { key: { remoteJid: 'person@s.whatsapp.net' } },
+    ['on'],
+    user
+  );
+
+  assert.match(response, /on for this chat/i);
+  assert.deepEqual(user.botSettings.aiMemoryChatSettings, [
+    { chatId: 'person@s.whatsapp.net', enabled: true }
+  ]);
 });
 
 test('web research uses the OpenRouter search tool and persists successful turns', async () => {

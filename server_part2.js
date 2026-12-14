@@ -3,6 +3,7 @@ const User = require('./models/User');
 const { commands, antilinkGroups, welcomeGroups, goodbyeGroups, getGroupMetadata, isAdmin, reply, antispamGroups, spamTracker, isBanned, getWarnings, filters } = require('./commands');
 const { PIDGIN_RESPONSES, detectIntent, getRandomResponse, checkFilterAndKick } = require('./commands_part7');
 const { reactToSuccessfulCommand } = require('./services/command-reactions');
+const { memoryEnabledFor } = require('./services/ai-assistant');
 
 const userAIContexts = new Map();
 const userLastResponseTime = new Map();
@@ -291,10 +292,15 @@ function setupMessageHandler(sock, sessionId, userId) {
 
         const context = tracker.count > 2 ? 'dm_conversation' : 'general';
         const memoryKey = `${userId}:${remoteJid}`;
-        const history = userAIContexts.get(memoryKey) || [];
+        const memoryEnabled = memoryEnabledFor(user, remoteJid);
+        const history = memoryEnabled ? (userAIContexts.get(memoryKey) || []) : [];
         const aiResponse = await handleAIResponse(messageText, context, ownerName, user.botSettings, history);
-        history.push({ role: 'user', content: messageText }, { role: 'assistant', content: aiResponse });
-        userAIContexts.set(memoryKey, history.slice(-12));
+        if (memoryEnabled) {
+          history.push({ role: 'user', content: messageText }, { role: 'assistant', content: aiResponse });
+          userAIContexts.set(memoryKey, history.slice(-12));
+        } else {
+          userAIContexts.delete(memoryKey);
+        }
 
         // Add friendly note on first reply
         let finalResponse = aiResponse;

@@ -53,6 +53,29 @@ function modality(model, field, modalityName) {
   );
 }
 
+function speechParameters(model) {
+  const speechOutput = model?.output_modalities?.find(item =>
+    (typeof item === 'string' ? item : item?.type) === 'speech'
+  );
+  return speechOutput?.supported_parameters || {};
+}
+
+function chooseSpeechModel(models, responseFormat = 'mp3') {
+  const speechModels = models.filter(model => modality(model, 'output_modalities', 'speech'));
+  const supportsFormat = model => {
+    const formats = speechParameters(model).response_format?.values;
+    return !Array.isArray(formats) || formats.includes(responseFormat);
+  };
+  const hasListedVoice = model => {
+    const voice = speechParameters(model).voice;
+    return voice?.type === 'enum' && Array.isArray(voice.values) && voice.values.length > 0;
+  };
+
+  return speechModels.find(model => supportsFormat(model) && hasListedVoice(model)) ||
+    speechModels.find(supportsFormat) ||
+    speechModels[0];
+}
+
 async function listGeneralModels(outputModality) {
   const suffix = outputModality ? `?output_modalities=${encodeURIComponent(outputModality)}` : '';
   return getCatalog(`/api/v1/models${suffix}`, `general:${outputModality || 'text'}`);
@@ -79,7 +102,7 @@ async function selectModel(task) {
   }
   if (task === 'tts') {
     const models = await getCatalog('/api/v1/audio/speech/models', 'tts');
-    return models.find(model => modality(model, 'output_modalities', 'speech'))?.id;
+    return chooseSpeechModel(models)?.id;
   }
   if (task === 'vision') {
     const models = await listGeneralModels();
@@ -114,7 +137,22 @@ function isRetryableError(error) {
 
 function publicError(error) {
   const status = error.response?.status;
-  const providerMessage = error.response?.data?.error?.message;
+  let responseData = error.response?.data;
+  if (Buffer.isBuffer(responseData) || responseData instanceof Uint8Array) {
+    try {
+      responseData = JSON.parse(Buffer.from(responseData).toString('utf8'));
+    } catch {
+      responseData = null;
+    }
+  } else if (typeof responseData === 'string') {
+    try {
+      responseData = JSON.parse(responseData);
+    } catch {
+      responseData = null;
+    }
+  }
+  const providerMessage = responseData?.error?.message ||
+    (typeof responseData?.error === 'string' ? responseData.error : undefined);
   if (status === 401) return 'AI provider authentication failed. Check OPENROUTER_API_KEY.';
   if (status === 402) return 'The AI provider has insufficient credits.';
   if (status === 429) return 'The AI provider is temporarily rate-limited. Please try again.';
@@ -327,32 +365,48 @@ async function openRouterVideo({ prompt, frameImages, inputReferences, model, du
 }
 
 async function openRouterSpeech({ input, model, voice, responseFormat = 'mp3', instructions, timeout = 120000 }) {
-  checkGenerationLimit('speech');
-  let chosenModel = model || await selectModel('tts');
+  if (typeof input !== 'string' || !input.trim()) throw new Error('TTS input must be non-empty text');
+  let chosenModel = model || process.env.OPENROUTER_TTS_MODEL;
+  const models = await getCatalog('/api/v1/audio/speech/models', 'tts');
+  const modelInfo = chosenModel
+    ? models.find(item => item.id === chosenModel)
+    : chooseSpeechModel(models, responseFormat);
+  chosenModel = chosenModel || modelInfo?.id;
   if (!chosenModel) throw new Error('No OpenRouter text-to-speech model is currently available');
-  if (!voice) {
-    const models = await getCatalog('/api/v1/audio/speech/models', 'tts');
-    const chosen = models.find(item => item.id === chosenModel);
-    const speechOutput = chosen?.output_modalities?.find(item => item.type === 'speech');
-    const voiceDescriptor = speechOutput?.supported_parameters?.voice || chosen?.supported_parameters?.voice;
-    if (voiceDescriptor?.type === 'enum' && voiceDescriptor.values?.length) {
-      voice = voiceDescriptor.values[0];
-    }
+
+  const parameters = speechParameters(modelInfo);
+  const supportedFormats = parameters.response_format?.values;
+  if (Array.isArray(supportedFormats) && !supportedFormats.includes(responseFormat)) {
+    throw new Error(`TTS model ${chosenModel} does not support ${responseFormat} output`);
   }
+  const voices = parameters.voice?.type === 'enum' ? parameters.voice.values : null;
+  if (!voice && voices?.length) voice = voices[0];
+  if (voice && voices?.length && !voices.includes(voice)) {
+    throw new Error(`Voice is not supported by TTS model ${chosenModel}`);
+  }
+
   const payload = { model: chosenModel, input, response_format: responseFormat };
   if (voice) payload.voice = voice;
   if (instructions) payload.instructions = instructions;
-  const response = await axios.post(`${apiOrigin()}/api/v1/audio/speech`, payload, {
-    timeout,
-    headers: apiHeaders(),
-    responseType: 'arraybuffer',
-    maxContentLength: 32 * 1024 * 1024
-  });
+  checkGenerationLimit('speech');
+  let response;
+  try {
+    response = await axios.post(`${apiOrigin()}/api/v1/audio/speech`, payload, {
+      timeout,
+      headers: apiHeaders(),
+      responseType: 'arraybuffer',
+      maxContentLength: 32 * 1024 * 1024
+    });
+  } catch (error) {
+    if (!error.publicMessage) error.publicMessage = publicError(error);
+    throw error;
+  }
   if (!response.data || response.data.length < 100) throw new Error('OpenRouter returned empty audio');
   return {
     buffer: Buffer.from(response.data),
     generationId: response.headers['x-generation-id'],
-    model: chosenModel
+    model: chosenModel,
+    responseFormat
   };
 }
 
@@ -364,6 +418,7 @@ module.exports = {
   openRouterSpeech,
   getCatalog,
   selectModel,
+  chooseSpeechModel,
   chooseModel,
   publicError
 };

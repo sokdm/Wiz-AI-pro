@@ -7,7 +7,8 @@ const {
   openRouterImage,
   openRouterVideo,
   openRouterSpeech,
-  getCatalog
+  getCatalog,
+  publicError
 } = require('./openrouter');
 
 const generationJobs = new Map();
@@ -218,14 +219,23 @@ function registerMediaAICommands({ commands, registerCommand }) {
     if (text.length > 1000) return '❌ TTS text is limited to 1000 characters.';
     try {
       const result = await openRouterSpeech({ input: text, responseFormat: 'mp3' });
+      const formats = {
+        mp3: { mimetype: 'audio/mpeg', extension: 'mp3' },
+        wav: { mimetype: 'audio/wav', extension: 'wav' },
+        pcm: { mimetype: 'audio/pcm', extension: 'pcm' }
+      };
+      const output = formats[result.responseFormat] || formats.mp3;
       await sock.sendMessage(msg.key.remoteJid, {
         audio: result.buffer,
-        mimetype: 'audio/mpeg',
-        ptt: true
+        mimetype: output.mimetype,
+        fileName: `speech.${output.extension}`
       }, { quoted: msg });
       return null;
     } catch (error) {
-      return `❌ ${error.publicMessage || error.message || 'OpenRouter text-to-speech unavailable.'}`;
+      const message = error.publicMessage ||
+        (error.response ? publicError(error) : error.message) ||
+        'OpenRouter text-to-speech unavailable.';
+      return `❌ ${message}`;
     }
   }, { category: 'utility' });
 }

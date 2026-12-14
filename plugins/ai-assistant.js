@@ -162,15 +162,15 @@ function register({ registerCommand }) {
     const setting = args[0]?.toLowerCase();
     if (!['on', 'off'].includes(setting)) return '❌ Usage: .memory on|off';
     try {
-      await assistant.setMemoryEnabled(user, setting === 'on');
+      await assistant.setMemoryEnabled(user, setting === 'on', chatIdFor(msg));
     } catch (error) {
       console.error(`[ai-assistant] memory setting failed (${error.name || 'Error'}).`);
       return '❌ Memory settings could not be updated.';
     }
     return setting === 'on'
-      ? '🧠 Persistent AI memory is on for this bot account. Use .memory off to stop saving new conversations.'
-      : '🧠 Persistent AI memory is off. Existing saved conversations remain until you use .clearchat.';
-  }, { category: 'ai', ownerOnly: true });
+      ? '🧠 Persistent AI memory is on for this chat. Use .memory off to stop saving new conversations here.'
+      : '🧠 Persistent AI memory is off for this chat. Existing saved history remains until you use .clearchat.';
+  }, { category: 'ai' });
   registerCommand('mymemory', async (sock, msg, args, user) => {
     if (msg.key.remoteJid.endsWith('@g.us')) return '❌ Use .mymemory in a private chat to protect your conversation history.';
     try {
@@ -185,7 +185,7 @@ function register({ registerCommand }) {
       console.error(`[ai-assistant] memory read failed (${error.name || 'Error'}).`);
       return '❌ Saved memory is unavailable right now.';
     }
-  }, { category: 'ai', ownerOnly: true });
+  }, { category: 'ai' });
   registerCommand('clearchat', async (sock, msg, args, user) => {
     try {
       await assistant.clearMemory(user, chatIdFor(msg));
@@ -194,7 +194,7 @@ function register({ registerCommand }) {
       console.error(`[ai-assistant] memory clear failed (${error.name || 'Error'}).`);
       return '❌ Saved memory could not be cleared.';
     }
-  }, { category: 'ai', ownerOnly: true });
+  }, { category: 'ai' });
   registerCommand('setpersonality', async (sock, msg, args, user) => {
     const personality = args.join(' ').trim();
     if (!personality) return '❌ Usage: .setpersonality <description>';
