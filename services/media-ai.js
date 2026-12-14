@@ -143,16 +143,17 @@ function registerMediaAICommands({ commands, registerCommand }) {
     }
   }, { category: 'ai' });
 
-  registerCommand('describe', async (sock, msg) => {
+  registerCommand('describe', async (sock, msg, args = []) => {
     const buffer = await downloadQuotedMedia(sock, msg);
     if (!buffer) return '❌ Reply to an image and use .describe';
     try {
+      const instruction = args.join(' ').trim() || 'Describe this image accurately and concisely.';
       const result = await openRouterChat({
         task: 'vision',
         messages: [{
           role: 'user',
           content: [
-            { type: 'text', text: 'Describe this image accurately and concisely.' },
+            { type: 'text', text: instruction },
             { type: 'image_url', image_url: { url: imageBufferToDataUrl(buffer) } }
           ]
         }],
@@ -229,4 +230,4 @@ function registerMediaAICommands({ commands, registerCommand }) {
   }, { category: 'utility' });
 }
 
-module.exports = { registerMediaAICommands, generationJobs };
+module.exports = { registerMediaAICommands, generationJobs, downloadQuotedMedia };

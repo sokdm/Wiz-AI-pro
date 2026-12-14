@@ -30,42 +30,13 @@ Be conversational, use emojis, and let them know the owner will reply soon. Keep
 
 // 41. AI
 registerCommand('ai', async (sock, msg, args, user) => {
-  const prompt = args.join(' ');
-  if (!prompt) return '❌ Ask me anything!';
-
-  try {
-    const response = await handleAIResponse(prompt, 'general');
-    return `🤖 *AI Response:*\n\n${response}`;
-  } catch (err) {
-    return '❌ AI unavailable';
-  }
+  if (!commands.ask) return '❌ The AI assistant plugin is disabled. Run .plugins enable ai-assistant.';
+  return commands.ask.handler(sock, msg, args, user);
 }, { category: 'ai' });
 
 // 42. GPT
 registerCommand('gpt', async (sock, msg, args, user) => {
   return await commands['ai'].handler(sock, msg, args, user);
-}, { category: 'ai' });
-
-// 43. Imagine - AI Image Generation
-registerCommand('imagine', async (sock, msg, args, user) => {
-  const prompt = args.join(' ');
-  if (!prompt) return '❌ Provide image description!';
-  try {
-    const { openRouterImage } = require('./services/openrouter');
-    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating image with OpenRouter...' }, { quoted: msg });
-    const result = await openRouterImage({ prompt });
-    for (const output of result.outputs) {
-      if (output.b64_json) {
-        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(output.b64_json, 'base64'), caption: `🎨 *Prompt:* ${prompt}` }, { quoted: msg });
-      } else if (output.url) {
-        const response = await axios.get(output.url, { responseType: 'arraybuffer', timeout: 180000 });
-        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(response.data), caption: `🎨 *Prompt:* ${prompt}` }, { quoted: msg });
-      }
-    }
-    return null;
-  } catch (error) {
-    return `❌ ${error.publicMessage || error.message || 'OpenRouter image generation failed.'}`;
-  }
 }, { category: 'ai' });
 
 // 44. Translate

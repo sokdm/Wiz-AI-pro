@@ -58,6 +58,9 @@ async function handleAIResponse(prompt, context = 'general', ownerName = 'Wisdom
     if (botSettings.personality === 'professional') systemPrompt += ' Respond professionally.';
     if (botSettings.personality === 'concise') systemPrompt += ' Keep responses concise.';
     if (botSettings.personality === 'creative') systemPrompt += ' Respond creatively.';
+    if (typeof botSettings.customPersonality === 'string' && botSettings.customPersonality.trim()) {
+      systemPrompt += ` User-requested personality: ${botSettings.customPersonality.trim().slice(0, 500)}`;
+    }
     if (botSettings.systemInstructions) systemPrompt += ` Additional instructions: ${botSettings.systemInstructions.slice(0, 4000)}`;
 
     if (context === 'dm_conversation') {

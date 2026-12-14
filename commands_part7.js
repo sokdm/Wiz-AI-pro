@@ -1,9 +1,10 @@
 const axios = require('axios');
-const { openRouterChat, openRouterSpeech, openRouterImage, openRouterResponses } = require('./services/openrouter');
+const { openRouterChat, openRouterResponses } = require('./services/openrouter');
 const fs = require('fs-extra');
 const path = require('path');
 const { commands, registerCommand, getGroupMetadata } = require('./commands_part1');
 const { getUser, saveEconomy } = require('./commands_part6');
+const { filters: persistedFilters, saveFilters } = require('./commands_part5');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const ffmpeg = require('fluent-ffmpeg');
 const { pipeline } = require('stream/promises');
@@ -12,9 +13,29 @@ const FormData = require('form-data');
 const TEMP_DIR = path.join(__dirname, 'temp');
 fs.ensureDirSync(TEMP_DIR);
 
-// Store filter words and kick settings per group
-const groupFilters = new Map();
-const filterKickSettings = new Map(); // true = kick, false = just delete
+const FILTER_KICK_FILE = path.join(__dirname, 'data', 'filter-kick.json');
+const groupFilters = new Map(
+  Object.entries(persistedFilters)
+    .filter(([, words]) => Array.isArray(words))
+    .map(([groupId, words]) => [groupId, [...words]])
+);
+let savedKickSettings = {};
+try {
+  savedKickSettings = fs.readJsonSync(FILTER_KICK_FILE);
+} catch (error) {
+  savedKickSettings = {};
+  if (error.code !== 'ENOENT') {
+    console.error('[filters] Kick-mode settings could not be read; automatic removal is disabled.');
+  }
+}
+const filterKickSettings = new Map(
+  Object.entries(savedKickSettings).filter(([, enabled]) => typeof enabled === 'boolean')
+);
+fs.ensureDirSync(path.dirname(FILTER_KICK_FILE));
+
+function saveFilterKickSettings() {
+  fs.writeJsonSync(FILTER_KICK_FILE, Object.fromEntries(filterKickSettings), { spaces: 2 });
+}
 
 const PIDGIN_RESPONSES = {
   greetings: ['How far!', 'I dey!', 'Wetin dey happen!', 'How your side?', 'I dey hail o!'],
@@ -62,12 +83,28 @@ async function checkFilterAndKick(sock, msg, groupId, text, sender) {
       return false;
     }
     
-    // Delete the message
     await sock.sendMessage(groupId, { delete: msg.key });
     
     if (shouldKick) {
-      // Remove participant from group
-      await sock.groupParticipantsUpdate(groupId, [sender], 'remove');
+      let removal;
+      try {
+        removal = await sock.groupParticipantsUpdate(groupId, [sender], 'remove');
+      } catch (error) {
+        await sock.sendMessage(groupId, {
+          text: `⚠️ Filtered message removed, but @${sender.split('@')[0]} could not be removed from the group.`,
+          mentions: [sender]
+        });
+        return true;
+      }
+      const confirmed = Array.isArray(removal) &&
+        removal.some(result => result.jid === sender && result.status === '200');
+      if (!confirmed) {
+        await sock.sendMessage(groupId, {
+          text: `⚠️ Filtered message removed, but WhatsApp did not confirm removing @${sender.split('@')[0]}.`,
+          mentions: [sender]
+        });
+        return true;
+      }
       await sock.sendMessage(groupId, {
         text: `🚫 @${sender.split('@')[0]} used banned words and was kicked!`,
         mentions: [sender]
@@ -104,6 +141,8 @@ registerCommand('filter', async (sock, msg, args, user) => {
     const filters = groupFilters.get(groupId);
     if (!filters.includes(word)) {
       filters.push(word);
+      persistedFilters[groupId] = [...filters];
+      saveFilters();
       return `✅ Added "${word}" to filter list.`;
     }
     return `⚠️ "${word}" is already filtered.`;
@@ -114,6 +153,9 @@ registerCommand('filter', async (sock, msg, args, user) => {
     const idx = filters.indexOf(word);
     if (idx > -1) {
       filters.splice(idx, 1);
+      if (filters.length) persistedFilters[groupId] = [...filters];
+      else delete persistedFilters[groupId];
+      saveFilters();
       return `✅ Removed "${word}" from filter list.`;
     }
     return `⚠️ "${word}" not found in filter list.`;
@@ -126,6 +168,8 @@ registerCommand('filter', async (sock, msg, args, user) => {
   
   if (action === 'clear') {
     groupFilters.delete(groupId);
+    delete persistedFilters[groupId];
+    saveFilters();
     return `✅ Cleared all filtered words.`;
   }
   
@@ -133,10 +177,12 @@ registerCommand('filter', async (sock, msg, args, user) => {
     const setting = args[1]?.toLowerCase();
     if (setting === 'on') {
       filterKickSettings.set(groupId, true);
+      saveFilterKickSettings();
       return `🚫 Auto-kick enabled! Members using filtered words will be removed.`;
     }
     if (setting === 'off') {
       filterKickSettings.set(groupId, false);
+      saveFilterKickSettings();
       return `⚠️ Auto-kick disabled. Filtered messages will be deleted with warning.`;
     }
     return `❌ Usage: .filter kick on/off`;
@@ -163,30 +209,6 @@ registerCommand('chatbot', async (sock, msg, args, user) => {
 
   return 'Usage: .chatbot on/off';
 }, { category: 'ai', adminOnly: true });
-
-registerCommand('ocr', async (sock, msg, args, user) => {
-  return '❌ OpenRouter OCR is available through the current .ocr command handler.';
-}, { category: 'utility' });
-
-registerCommand('imagine', async (sock, msg, args, user) => {
-  const prompt = args.join(' ');
-  if (!prompt) return '❌ Usage: .imagine <description>';
-  try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating with OpenRouter...' }, { quoted: msg });
-    const result = await openRouterImage({ prompt });
-    for (const output of result.outputs) {
-      if (output.b64_json) {
-        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(output.b64_json, 'base64'), caption: `🎨 *Generated Image*\n\n${prompt}` }, { quoted: msg });
-      } else if (output.url) {
-        const downloaded = await axios.get(output.url, { responseType: 'arraybuffer', timeout: 180000, maxContentLength: 30 * 1024 * 1024 });
-        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(downloaded.data), caption: `🎨 *Generated Image*\n\n${prompt}` }, { quoted: msg });
-      }
-    }
-    return null;
-  } catch (error) {
-    return `❌ ${error.publicMessage || error.message || 'OpenRouter image generation failed.'}`;
-  }
-}, { category: 'ai' });
 
 registerCommand('imaginefast', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
@@ -472,22 +494,6 @@ registerCommand('tomp3', async (sock, msg, args, user) => {
     return '❌ Failed: ' + err.message;
   }
 }, { category: 'media' });
-
-registerCommand('tts', async (sock, msg, args, user) => {
-  const text = args.join(' ').trim();
-  if (!text) return '❌ Usage: .tts <text>';
-  try {
-    const result = await openRouterSpeech({ input: text, responseFormat: 'mp3' });
-    await sock.sendMessage(msg.key.remoteJid, {
-      audio: result.buffer,
-      mimetype: 'audio/mpeg',
-      ptt: true
-    }, { quoted: msg });
-    return null;
-  } catch (error) {
-    return `❌ ${error.publicMessage || error.message || 'OpenRouter TTS unavailable.'}`;
-  }
-}, { category: 'utility' });
 
 registerCommand('remind', async (sock, msg, args, user) => {
   const timeStr = args[0];

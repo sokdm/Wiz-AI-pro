@@ -24,6 +24,7 @@ const loadData = (file) => {
 const saveData = (file, data) => {
   fs.writeJsonSync(file, data, { spaces: 2 });
 };
+const saveFilters = () => saveData(FILTERS_FILE, filters);
 
 // In-memory caches
 const warnings = loadData(WARNINGS_FILE);
@@ -167,50 +168,6 @@ registerCommand('banlist', async (sock, msg, args, user) => {
   return null;
 }, { category: 'group', adminOnly: true });
 
-// 59. Filter - Add banned words
-registerCommand('filter', async (sock, msg, args, user) => {
-  const groupId = msg.key.remoteJid;
-  const action = args[0]?.toLowerCase();
-  
-  if (action === 'add') {
-    const word = args[1]?.toLowerCase();
-    if (!word) return '❌ Usage: .filter add <word>';
-    
-    if (!filters[groupId]) filters[groupId] = [];
-    if (!filters[groupId].includes(word)) {
-      filters[groupId].push(word);
-      saveData(FILTERS_FILE, filters);
-    }
-    return `🚫 Filter added: "${word}"`;
-    
-  } else if (action === 'remove') {
-    const word = args[1]?.toLowerCase();
-    if (!word) return '❌ Usage: .filter remove <word>';
-    
-    if (!filters[groupId]) return '❌ No filters set';
-    filters[groupId] = filters[groupId].filter(w => w !== word);
-    saveData(FILTERS_FILE, filters);
-    return `✅ Filter removed: "${word}"`;
-    
-  } else if (action === 'list') {
-    const groupFilters = filters[groupId] || [];
-    if (groupFilters.length === 0) return '📋 No filtered words';
-    return `🚫 *Filtered Words:*\n${groupFilters.join(', ')}`;
-    
-  } else if (action === 'on') {
-    if (!filters[groupId]) filters[groupId] = [];
-    saveData(FILTERS_FILE, filters);
-    return '🔒 Word filter enabled';
-    
-  } else if (action === 'off') {
-    delete filters[groupId];
-    saveData(FILTERS_FILE, filters);
-    return '🔓 Word filter disabled';
-  }
-  
-  return 'Usage: .filter add/remove/list/on/off <word>';
-}, { category: 'group', adminOnly: true });
-
 // 60. Antispam - Toggle anti-spam
 registerCommand('antispam', async (sock, msg, args, user) => {
   const groupId = msg.key.remoteJid;
@@ -237,6 +194,7 @@ module.exports = {
   warnings, 
   bans, 
   filters, 
+  saveFilters,
   antispamGroups, 
   spamTracker,
   isBanned,

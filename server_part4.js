@@ -244,7 +244,7 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/commands', (req, res) => {
-  const commandList = Object.entries(commands).map(([name, cmd]) => ({
+  const commandList = Object.entries(commands).filter(([, cmd]) => cmd.public !== false).map(([name, cmd]) => ({
     name,
     category: cmd.category,
     adminOnly: cmd.adminOnly || false,

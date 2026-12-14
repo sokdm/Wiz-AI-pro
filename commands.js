@@ -15,6 +15,48 @@ const { economy, activeGames, getUser, saveEconomy } = require('./commands_part6
 const { registerMediaAICommands } = require('./services/media-ai');
 registerMediaAICommands({ commands, registerCommand });
 
+const PluginManager = require('./services/plugin-manager');
+const pluginManager = new PluginManager({ commands, registerCommand });
+pluginManager.loadAll();
+
+registerCommand('plugins', async (sock, msg, args) => {
+  const action = args[0]?.toLowerCase();
+  const id = args[1]?.toLowerCase();
+  if (!action) {
+    const plugins = pluginManager.list();
+    if (!plugins.length) return 'No plugins are installed.';
+    return `🧩 *Plugins*\n\n${plugins.map(plugin =>
+      `${plugin.enabled ? '✅' : '⏸️'} ${plugin.name} (${plugin.id}) — ${plugin.commandCount} commands\nPermissions: ${plugin.permissions.join(', ') || 'none'}${plugin.error ? '\nLoad error' : ''}`
+    ).join('\n')}\n\nUse .plugins enable|disable <id> or .plugins config <id> <JSON object>.`;
+  }
+  if (!['enable', 'disable', 'config'].includes(action) || !id) {
+    return '❌ Usage: .plugins [enable|disable <id> | config <id> <JSON object>]';
+  }
+  try {
+    if (action === 'enable') {
+      const count = await pluginManager.enable(id);
+      return `✅ Plugin ${id} enabled with ${count} command(s).`;
+    }
+    if (action === 'config') {
+      const configText = args.slice(2).join(' ').trim();
+      if (!configText) return '❌ Provide a JSON configuration object.';
+      let config;
+      try {
+        config = JSON.parse(configText);
+      } catch {
+        return '❌ Plugin configuration must be valid JSON.';
+      }
+      await pluginManager.configure(id, config);
+      return `✅ Configuration saved for plugin ${id}.`;
+    }
+    await pluginManager.disable(id);
+    return `✅ Plugin ${id} disabled.`;
+  } catch (error) {
+    console.error(`[plugins] ${action} failed for ${id} (${error.name || 'Error'}).`);
+    return `❌ Plugin ${action} failed. Check server logs for the plugin error.`;
+  }
+}, { category: 'owner', ownerOnly: true });
+
 registerCommand('level', async (sock, msg, args, user) => {
   const level = Math.floor((user.stats?.xp || 0) / 100) + 1;
   const xp = user.stats?.xp || 0;
@@ -23,7 +65,7 @@ registerCommand('level', async (sock, msg, args, user) => {
 
 registerCommand('leaderboard', async (sock, msg, args, user) => {
   return '🏆 Leaderboard data is stored per account. Use .top to view the current economy ranking.';
-}, { category: 'economy' });
+}, { category: 'economy', public: false });
 
 registerCommand('news', async (sock, msg, args, user) => {
   const { openRouterResponses } = require('./services/openrouter');
@@ -94,7 +136,7 @@ registerCommand('shorten', async (sock, msg, args, user) => {
   if (!url) return '❌ Usage: .shorten <url>';
   if (!/^https?:\/\//i.test(url)) return '❌ Provide a valid http(s) URL.';
   return '❌ .shorten cannot use OpenRouter; URL shortening is not an available OpenRouter capability.';
-}, { category: 'utility' });
+}, { category: 'utility', public: false });
 
 registerCommand('whois', async (sock, msg, args, user) => {
   const axios = require('axios');

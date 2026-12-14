@@ -14,7 +14,17 @@ const welcomeGroups = new Set();
 const goodbyeGroups = new Set();
 
 function registerCommand(name, handler, options = {}) {
-  commands[name] = { handler, ...options };
+  const commandName = typeof name === 'string' ? name.toLowerCase() : '';
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(commandName)) {
+    throw new Error('Command names must be lowercase alphanumeric identifiers.');
+  }
+  if (typeof handler !== 'function') {
+    throw new Error(`Command handler for "${commandName}" must be a function.`);
+  }
+  if (commands[commandName]) {
+    throw new Error(`Command "${commandName}" is already registered.`);
+  }
+  commands[commandName] = { handler, ...options };
 }
 
 const getGroupMetadata = async (sock, jid) => {
