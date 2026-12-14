@@ -4,6 +4,7 @@ services:
     runtime: node
     buildCommand: npm install
     startCommand: node index.js
+    autoDeployTrigger: 'off'
     envVars:
       - key: NODE_ENV
         value: production
@@ -13,10 +14,26 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      - key: DEEPSEEK_API_KEY
+      - key: OPENROUTER_API_KEY
         sync: false
-      - key: DEEPSEEK_API_URL
-        value: https://api.deepseek.com/v1/chat/completions
+      - key: OPENROUTER_MODEL
+        value: openai/gpt-4o-mini
+      - key: OPENROUTER_VISION_MODEL
+        value: openai/gpt-4o-mini
+      - key: OPENROUTER_CODE_MODEL
+        value: openai/gpt-4o-mini
+      - key: OPENROUTER_IMAGE_MODEL
+        sync: false
+      - key: OPENROUTER_VIDEO_MODEL
+        sync: false
+      - key: OPENROUTER_TTS_MODEL
+        sync: false
+      - key: OPENROUTER_DAILY_GENERATION_LIMIT
+        value: "20"
+      - key: OPENROUTER_MAX_DAILY_GENERATION_COST_USD
+        value: "0"
+      - key: SERVER_TWO_URL
+        sync: false
     disk:
       name: sessions
       mountPath: /opt/render/project/src/sessions

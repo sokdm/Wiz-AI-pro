@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs-extra');
 const pino = require('pino');
 const axios = require('axios');
+const { openRouterChat } = require('./services/openrouter');
 require('dotenv').config();
 
 const User = require('./models/User');
@@ -23,17 +24,22 @@ const activeSockets = new Map();
 // ==================== MIDDLEWARE SETUP ====================
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static('public'));
 
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => console.log('✅ MongoDB Connected'))
-  .catch(err => console.error('❌ MongoDB Error:', err));
+if (!process.env.MONGODB_URI) {
+  console.error('❌ MONGODB_URI is not configured');
+} else {
+  mongoose.connect(process.env.MONGODB_URI)
+    .then(() => console.log('✅ MongoDB Connected'))
+    .catch(err => console.error('❌ MongoDB Error:', err.message));
+}
 
 const authMiddleware = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) return res.status(401).json({ error: 'No token' });
+    if (!process.env.JWT_SECRET) return res.status(500).json({ error: 'JWT_SECRET is not configured' });
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = await User.findById(decoded.userId);
     next();
@@ -46,9 +52,13 @@ const logger = pino({ level: 'silent' });
 
 // ==================== AI RESPONSE HANDLER ====================
 
-async function handleAIResponse(prompt, context = 'general', ownerName = 'Wisdom') {
+async function handleAIResponse(prompt, context = 'general', ownerName = 'Wisdom', botSettings = {}, history = []) {
   try {
-    let systemPrompt = 'You are a helpful assistant.';
+    let systemPrompt = 'You are Wiz AI Pro, a helpful, accurate WhatsApp assistant.';
+    if (botSettings.personality === 'professional') systemPrompt += ' Respond professionally.';
+    if (botSettings.personality === 'concise') systemPrompt += ' Keep responses concise.';
+    if (botSettings.personality === 'creative') systemPrompt += ' Respond creatively.';
+    if (botSettings.systemInstructions) systemPrompt += ` Additional instructions: ${botSettings.systemInstructions.slice(0, 4000)}`;
 
     if (context === 'dm_conversation') {
       systemPrompt = `You are Wiz AI Pro, a friendly WhatsApp bot assistant. The owner ${ownerName} is currently offline.
@@ -57,22 +67,17 @@ Be conversational, use emojis, and let them know ${ownerName} will reply soon. K
 NEVER use markdown asterisks (*) or formatting. Write naturally.`;
     }
 
-    const response = await axios.post(process.env.DEEPSEEK_API_URL, {
-      model: 'deepseek-chat',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: prompt }
-      ],
-      max_tokens: 2000,
-      stream: false
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-        'Content-Type': 'application/json'
-      }
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      ...history.slice(-12),
+      { role: 'user', content: prompt }
+    ];
+    const result = await openRouterChat({
+      messages,
+      task: 'text',
+      maxTokens: 2000
     });
-
-    let text = response.data.choices[0].message.content;
+    let text = result.text;
     text = text.replace(/\*\*/g, '').replace(/\*/g, '');
     text = text.replace(/_/g, '');
     text = text.replace(/```/g, '');

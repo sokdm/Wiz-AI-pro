@@ -10,6 +10,9 @@ const axios = require('axios');
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { username, email, password } = req.body;
+    if (!username || !email || !password || password.length < 8) {
+      return res.status(400).json({ error: 'Username, valid email and password (8+ characters) are required' });
+    }
     const existingUser = await User.findOne({ $or: [{ email }, { username }] });
     if (existingUser) {
       return res.status(400).json({ error: 'User already exists' });
@@ -27,6 +30,7 @@ app.post('/api/auth/register', async (req, res) => {
       }
     });
     await user.save();
+    if (!process.env.JWT_SECRET) return res.status(500).json({ error: 'JWT_SECRET is not configured' });
     const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.json({ token, user: { id: user._id, username, email } });
   } catch (err) {
@@ -37,10 +41,15 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { username, password } = req.body;
-    const user = await User.findOne({ username });
-    if (!user) return res.status(400).json({ error: 'User not found' });
+    if (!process.env.JWT_SECRET) return res.status(500).json({ error: 'JWT_SECRET is not configured' });
+    const identifier = username?.trim();
+    if (!identifier || !password) return res.status(400).json({ error: 'Username and password are required' });
+    const user = await User.findOne({
+      $or: [{ username: identifier }, { email: identifier }]
+    });
+    if (!user) return res.status(400).json({ error: 'Invalid credentials' });
     const isMatch = await user.comparePassword(password);
-    if (!isMatch) return res.status(400).json({ error: 'Invalid password' });
+    if (!isMatch) return res.status(400).json({ error: 'Invalid credentials' });
     const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.json({
       token,
@@ -49,7 +58,9 @@ app.post('/api/auth/login', async (req, res) => {
         username: user.username,
         email: user.email,
         whatsappSession: user.whatsappSession,
-        botSettings: user.botSettings
+        botSettings: user.botSettings,
+        serverSelection: user.serverSelection,
+        subscription: user.subscription
       }
     });
   } catch (err) {
@@ -67,6 +78,7 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
       whatsappSession: req.user.whatsappSession,
       botSettings: req.user.botSettings,
       stats: req.user.stats,
+      serverSelection: req.user.serverSelection,
       subscription: req.user.subscription
     }
   });
@@ -131,15 +143,28 @@ app.post('/api/whatsapp/disconnect', authMiddleware, async (req, res) => {
 
 app.post('/api/whatsapp/settings', authMiddleware, async (req, res) => {
   try {
-    const { autoReply, welcomeMessage, antiDelete, autoRead, aiMode } = req.body;
+    const {
+      autoReply, welcomeMessage, antiDelete, autoRead, aiMode,
+      privateChatAutoReply, groupAutoReply, personality,
+      systemInstructions, allowedChats
+    } = req.body;
+    const allowed = Array.isArray(allowedChats)
+      ? allowedChats.filter(jid => typeof jid === 'string').slice(0, 100)
+      : req.user.botSettings.allowedChats || [];
     await User.findByIdAndUpdate(req.user._id, {
       'botSettings.autoReply': autoReply,
       'botSettings.welcomeMessage': welcomeMessage,
       'botSettings.antiDelete': antiDelete,
       'botSettings.autoRead': autoRead,
-      'botSettings.aiMode': aiMode
+      'botSettings.aiMode': aiMode,
+      'botSettings.privateChatAutoReply': privateChatAutoReply,
+      'botSettings.groupAutoReply': groupAutoReply,
+      'botSettings.personality': personality,
+      'botSettings.systemInstructions': systemInstructions,
+      'botSettings.allowedChats': allowed
     });
-    res.json({ message: 'Settings updated' });
+    const user = await User.findById(req.user._id);
+    res.json({ message: 'Settings updated', botSettings: user.botSettings });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -162,7 +187,7 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
   }
 });
 
-app.get('/api/commands', authMiddleware, (req, res) => {
+app.get('/api/commands', (req, res) => {
   const commandList = Object.entries(commands).map(([name, cmd]) => ({
     name,
     category: cmd.category,
@@ -172,14 +197,72 @@ app.get('/api/commands', authMiddleware, (req, res) => {
   res.json({ commands: commandList });
 });
 
-app.get('/api/servers', authMiddleware, (req, res) => {
+app.get('/api/servers', authMiddleware, async (req, res) => {
+  const serverOneUrl = process.env.SERVER_ONE_URL;
+  const serverTwoUrl = process.env.SERVER_TWO_URL;
+  const probe = async (url) => {
+    if (!url) return { status: 'offline', ping: 'unavailable' };
+    const started = Date.now();
+    try {
+      await axios.get(url.replace(/\/$/, '') + '/healthz', { timeout: 5000 });
+      return { status: 'online', ping: `${Date.now() - started}ms` };
+    } catch {
+      return { status: 'offline', ping: 'unavailable' };
+    }
+  };
+  const [oneStatus, twoStatus] = await Promise.all([
+    probe(serverOneUrl),
+    probe(serverTwoUrl)
+  ]);
+  const servers = [
+    {
+      id: 'server-one',
+      name: 'SERVER ONE',
+      location: process.env.SERVER_ONE_LOCATION || 'Primary',
+      status: serverOneUrl ? oneStatus.status : 'online',
+      endpointConfigured: Boolean(serverOneUrl) || true,
+      ping: serverOneUrl ? oneStatus.ping : `${Math.round(process.uptime() * 10) / 10}s uptime`,
+      activeUsers: activeSockets.size,
+      load: `${Math.round(process.memoryUsage().rss / 1024 / 1024)}MB`
+    },
+    {
+      id: 'server-two',
+      name: 'SERVER TWO',
+      location: process.env.SERVER_TWO_LOCATION || 'Secondary',
+      status: serverTwoUrl ? twoStatus.status : 'offline',
+      endpointConfigured: Boolean(serverTwoUrl),
+      ping: serverTwoUrl ? twoStatus.ping : 'unavailable'
+    }
+  ];
   res.json({
-    servers: [
-      { id: 'ng-1', name: 'Nigeria Server 1', location: 'Lagos', status: 'online', ping: '15ms' },
-      { id: 'ng-2', name: 'Nigeria Server 2', location: 'Abuja', status: 'online', ping: '22ms' },
-      { id: 'global-1', name: 'Global Server', location: 'Europe', status: 'online', ping: '120ms' }
-    ],
-    current: 'ng-1'
+    servers,
+    current: req.user.serverSelection?.serverId || 'server-one'
+  });
+});
+
+app.post('/api/servers/select', authMiddleware, async (req, res) => {
+  const { serverId } = req.body;
+  if (!['server-one', 'server-two'].includes(serverId)) {
+    return res.status(400).json({ error: 'Unknown server' });
+  }
+  if (serverId === 'server-two' && !process.env.SERVER_TWO_URL) {
+    return res.status(409).json({ error: 'SERVER TWO is offline or not configured' });
+  }
+  if (serverId === 'server-two') {
+    try {
+      await axios.get(process.env.SERVER_TWO_URL.replace(/\/$/, '') + '/healthz', { timeout: 5000 });
+    } catch {
+      return res.status(409).json({ error: 'SERVER TWO is currently offline' });
+    }
+  }
+  const user = await User.findByIdAndUpdate(req.user._id, {
+    'serverSelection.serverId': serverId,
+    'serverSelection.selectedAt': new Date()
+  }, { new: true });
+  res.json({
+    message: 'Server selection saved',
+    serverId,
+    current: user.serverSelection.serverId
   });
 });
 

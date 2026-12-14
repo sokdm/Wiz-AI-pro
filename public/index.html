@@ -151,9 +151,9 @@
                     <div class="icon-glow"></div>
                 </div>
                 <h3>AI Integration</h3>
-                <p>DeepSeek AI powered responses. Auto-reply to mentions, smart conversations & summaries.</p>
+                <p>OpenRouter-powered conversations with model routing, image understanding, code assistance & summaries.</p>
                 <div class="feature-tags">
-                    <span class="tag">DeepSeek AI</span>
+                    <span class="tag">OpenRouter AI</span>
                     <span class="tag">Auto-Reply</span>
                 </div>
             </div>
@@ -208,6 +208,33 @@
         </div>
     </section>
 
+    <!-- How it works -->
+    <section class="features" id="how-it-works">
+        <h2 class="section-title animate-on-scroll"><span class="gradient-text">How It</span> Works</h2>
+        <div class="features-grid">
+            <div class="feature-card"><h3>1. Create an account</h3><p>Securely register and choose your preferred operational server.</p></div>
+            <div class="feature-card"><h3>2. Link WhatsApp</h3><p>Use the private pairing code or QR flow to connect one WhatsApp session.</p></div>
+            <div class="feature-card"><h3>3. Configure & automate</h3><p>Enable auto-reply, moderation, AI personality and chat restrictions.</p></div>
+        </div>
+    </section>
+
+    <section class="features" id="ai-capabilities">
+        <h2 class="section-title animate-on-scroll"><span class="gradient-text">Advanced</span> AI</h2>
+        <div class="features-grid">
+            <div class="feature-card"><h3>OpenRouter routing</h3><p>Modular text, code and vision models with fallback, timeout and retry handling.</p></div>
+            <div class="feature-card"><h3>Media creation</h3><p>Image generation plus provider-backed video, enhancement, OCR and background tools.</p></div>
+            <div class="feature-card"><h3>User-private memory</h3><p>Conversation context is isolated per user and chat, with configurable auto-reply rules.</p></div>
+        </div>
+    </section>
+
+    <section class="features" id="servers-section">
+        <h2 class="section-title animate-on-scroll">Real <span class="gradient-text">Server System</span></h2>
+        <div class="features-grid">
+            <div class="feature-card"><h3>SERVER ONE</h3><p>The live primary instance reported with actual health, load and active-session data.</p></div>
+            <div class="feature-card"><h3>SERVER TWO</h3><p>Independent endpoint when configured by infrastructure. Offline servers cannot be selected.</p></div>
+        </div>
+    </section>
+
     <!-- Commands Preview -->
     <section class="commands-section" id="commands">
         <h2 class="section-title animate-on-scroll">
@@ -249,6 +276,9 @@
                 </a>
                 <a href="#" class="sidebar-link" data-page="servers">
                     <span>🖥️</span> Servers
+                </a>
+                <a href="#" class="sidebar-link" data-page="profile">
+                    <span>👤</span> Profile
                 </a>
             </nav>
         </div>
@@ -431,6 +461,52 @@
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Private Chat Auto-Reply</h4>
+                            <p>Automatically answer incoming private messages</p>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox" id="settingPrivateAutoReply">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Group Auto-Reply</h4>
+                            <p>Automatically answer allowed group conversations</p>
+                        </div>
+                        <label class="toggle">
+                            <input type="checkbox" id="settingGroupAutoReply">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-item setting-wide">
+                        <div class="setting-info">
+                            <h4>AI Personality</h4>
+                            <p>Choose the assistant's response style</p>
+                        </div>
+                        <select id="settingPersonality" class="country-select">
+                            <option value="friendly">Friendly</option>
+                            <option value="professional">Professional</option>
+                            <option value="concise">Concise</option>
+                            <option value="creative">Creative</option>
+                        </select>
+                    </div>
+                    <div class="setting-item setting-wide">
+                        <div class="setting-info">
+                            <h4>Custom System Instructions</h4>
+                            <p>Optional privacy-safe response guidance</p>
+                        </div>
+                        <textarea id="settingSystemInstructions" maxlength="4000" rows="4" placeholder="Example: Keep replies short and never disclose private credentials."></textarea>
+                    </div>
+                    <div class="setting-item setting-wide">
+                        <div class="setting-info">
+                            <h4>Allowed Chats</h4>
+                            <p>Optional comma-separated JIDs. Leave blank to allow all chats.</p>
+                        </div>
+                        <input type="text" id="settingAllowedChats" placeholder="123456789@s.whatsapp.net, 987654321@g.us">
+                    </div>
                 </div>
                 <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
             </div>
@@ -440,6 +516,17 @@
                 <h2 class="page-title">Server Selection</h2>
                 <div class="servers-grid" id="serversGrid">
                     <!-- Populated via JS -->
+                </div>
+            </div>
+            <div class="page" id="page-profile">
+                <h2 class="page-title">User Profile</h2>
+                <div class="connection-card" style="max-width:720px;padding:24px;">
+                    <h3 id="profileName">User</h3>
+                    <p id="profileEmail" style="color:var(--text-muted);margin:8px 0 20px;"></p>
+                    <div class="stats-cards">
+                        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="profilePlan">free</span><span class="stat-label">Plan</span></div></div>
+                        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="profileServer">server-one</span><span class="stat-label">Selected server</span></div></div>
+                    </div>
                 </div>
             </div>
         </div>

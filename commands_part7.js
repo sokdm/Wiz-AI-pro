@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { openRouterChat, openRouterSpeech, openRouterImage } = require('./services/openrouter');
 const fs = require('fs-extra');
 const path = require('path');
 const { commands, registerCommand, getGroupMetadata } = require('./commands_part1');
@@ -164,133 +165,45 @@ registerCommand('chatbot', async (sock, msg, args, user) => {
 }, { category: 'ai', adminOnly: true });
 
 registerCommand('ocr', async (sock, msg, args, user) => {
-  const quoted = msg.message?.extendedTextMessage?.contextInfo;
-  if (!quoted) return '❌ Reply to an image with .ocr';
-
-  try {
-    const buffer = await Promise.race([
-      downloadMediaMessage(
-        {
-          key: {
-            remoteJid: msg.key.remoteJid,
-            id: quoted.stanzaId,
-            participant: quoted.participant
-          },
-          message: msg.message.extendedTextMessage.contextInfo.quotedMessage
-        },
-        'buffer',
-        {},
-        { logger: { info: () => {}, error: () => {}, debug: () => {}, warn: () => {}, trace: () => {}, fatal: () => {}, child: () => ({}) } }
-      ),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 30000))
-    ]);
-
-    if (!buffer || buffer.length === 0) return '❌ Failed to download image';
-    if (buffer.length > 1024 * 1024) return '❌ Image too large (max 1MB)';
-
-    await sock.sendMessage(msg.key.remoteJid, { text: '🔍 Reading text...' }, { quoted: msg });
-
-    const form = new FormData();
-    form.append('file', buffer, { filename: 'image.png' });
-    form.append('apikey', 'K88905258888957');
-    form.append('language', 'eng');
-
-    const res = await axios.post('https://api.ocr.space/parse/image', form, {
-      headers: form.getHeaders(),
-      timeout: 30000
-    });
-
-    if (res.data.IsErroredOnProcessing) throw new Error(res.data.ErrorMessage?.[0] || 'API error');
-
-    const text = res.data.ParsedResults?.[0]?.ParsedText?.trim();
-    if (!text) return '❌ No text found in image';
-
-    return '📝 *OCR Result:*\n\n' + text;
-  } catch (err) {
-    return '❌ OCR failed: ' + err.message;
-  }
+  return '❌ OpenRouter OCR is available through the current .ocr command handler.';
 }, { category: 'utility' });
 
 registerCommand('imagine', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
   if (!prompt) return '❌ Usage: .imagine <description>';
-
   try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating... (30-60s)' }, { quoted: msg });
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&nologo=true&seed=' + Date.now();
-    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
-
-    if (!res.data || res.data.length < 1000) throw new Error('Empty response');
-
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(res.data),
-      caption: '🎨 *Generated Image*\n\nPrompt: ' + prompt
-    }, { quoted: msg });
+    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating with OpenRouter...' }, { quoted: msg });
+    const result = await openRouterImage({ prompt });
+    for (const output of result.outputs) {
+      if (output.b64_json) {
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(output.b64_json, 'base64'), caption: `🎨 *Generated Image*\n\n${prompt}` }, { quoted: msg });
+      } else if (output.url) {
+        const downloaded = await axios.get(output.url, { responseType: 'arraybuffer', timeout: 180000, maxContentLength: 30 * 1024 * 1024 });
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(downloaded.data), caption: `🎨 *Generated Image*\n\n${prompt}` }, { quoted: msg });
+      }
+    }
     return null;
-  } catch (err) {
-    return '❌ Failed: ' + err.message;
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'OpenRouter image generation failed.'}`;
   }
 }, { category: 'ai' });
 
 registerCommand('imaginefast', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
   if (!prompt) return '❌ Usage: .imaginefast <description>';
-
-  try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '⚡ Generating...' }, { quoted: msg });
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=512&height=512&nologo=true&seed=' + Date.now();
-    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 45000 });
-
-    if (!res.data || res.data.length < 1000) throw new Error('Empty');
-
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(res.data),
-      caption: '⚡ *Fast Generated*\n\nPrompt: ' + prompt
-    }, { quoted: msg });
-    return null;
-  } catch (err) {
-    return '❌ Failed: ' + err.message;
-  }
+  return await commands.imagine.handler(sock, msg, args, user);
 }, { category: 'ai' });
 
 registerCommand('imagineanime', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
   if (!prompt) return '❌ Usage: .imagineanime <description>';
-
-  try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '🎌 Generating anime...' }, { quoted: msg });
-    const animePrompt = 'anime style, ' + prompt + ', high quality, detailed';
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(animePrompt) + '?width=1024&height=1024&nologo=true&seed=' + Date.now();
-    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
-
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(res.data),
-      caption: '🎌 *Anime Style*\n\nPrompt: ' + prompt
-    }, { quoted: msg });
-    return null;
-  } catch (err) {
-    return '❌ Failed: ' + err.message;
-  }
+  return await commands.imagine.handler(sock, msg, ['anime style,', prompt], user);
 }, { category: 'ai' });
 
 registerCommand('imaginereal', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
   if (!prompt) return '❌ Usage: .imaginereal <description>';
-
-  try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '📸 Generating realistic photo...' }, { quoted: msg });
-    const realPrompt = 'photorealistic, ' + prompt + ', 8k, detailed, professional photography';
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(realPrompt) + '?width=1024&height=1024&nologo=true&seed=' + Date.now();
-    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
-
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(res.data),
-      caption: '📸 *Photorealistic*\n\nPrompt: ' + prompt
-    }, { quoted: msg });
-    return null;
-  } catch (err) {
-    return '❌ Failed: ' + err.message;
-  }
+  return await commands.imagine.handler(sock, msg, ['photorealistic,', prompt], user);
 }, { category: 'ai' });
 
 registerCommand('playvn', async (sock, msg, args, user) => {
@@ -561,52 +474,18 @@ registerCommand('tomp3', async (sock, msg, args, user) => {
 }, { category: 'media' });
 
 registerCommand('tts', async (sock, msg, args, user) => {
-  const lang = args[0] || 'en';
-  const text = args.slice(1).join(' ') || 'Hello from Wiz AI Pro';
-
-  if (text.length > 200) return '❌ Max 200 characters';
-
+  const text = args.join(' ').trim();
+  if (!text) return '❌ Usage: .tts <text>';
   try {
-    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=' + lang + '&client=tw-ob';
-
-    const res = await axios.get(url, {
-      responseType: 'arraybuffer',
-      timeout: 15000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Referer': 'https://translate.google.com/'
-      }
-    });
-
-    if (!res.data || res.data.length < 100) {
-      throw new Error('Empty audio response');
-    }
-
+    const result = await openRouterSpeech({ input: text, responseFormat: 'mp3' });
     await sock.sendMessage(msg.key.remoteJid, {
-      audio: Buffer.from(res.data),
-      mimetype: 'audio/mp3',
+      audio: result.buffer,
+      mimetype: 'audio/mpeg',
       ptt: true
     }, { quoted: msg });
-
     return null;
-
-  } catch (err) {
-    try {
-      const fallbackUrl = 'https://api.streamelements.com/kappa/v2/speech?voice=Joanna&text=' + encodeURIComponent(text);
-      const fallback = await axios.get(fallbackUrl, {
-        responseType: 'arraybuffer',
-        timeout: 10000
-      });
-
-      await sock.sendMessage(msg.key.remoteJid, {
-        audio: Buffer.from(fallback.data),
-        mimetype: 'audio/mp3',
-        ptt: true
-      }, { quoted: msg });
-      return null;
-    } catch (fallbackErr) {
-      return '❌ TTS failed: ' + err.message;
-    }
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'OpenRouter TTS unavailable.'}`;
   }
 }, { category: 'utility' });
 
@@ -631,15 +510,14 @@ registerCommand('remind', async (sock, msg, args, user) => {
 registerCommand('weather', async (sock, msg, args, user) => {
   const city = args.join(' ');
   if (!city) return '❌ Provide city name';
-
   try {
-    const res = await axios.get('https://wttr.in/' + encodeURIComponent(city) + '?format=3', {
-      headers: { 'User-Agent': 'curl' },
-      timeout: 10000
+    const result = await openRouterResponses({
+      input: `Use live web information to report current weather for ${city}. Include location, conditions, temperature with units, humidity, wind, and source links if available. Do not guess or fabricate.`,
+      tool: 'web_search'
     });
-    return '🌤️ *Weather*\n\n' + res.data;
-  } catch (err) {
-    return '❌ Weather unavailable';
+    return `🌤️ *Weather — ${city}*\n\n${result.text}`;
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'Live weather unavailable.'}`;
   }
 }, { category: 'utility' });
 

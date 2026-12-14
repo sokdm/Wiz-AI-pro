@@ -130,25 +130,19 @@ registerCommand('code', async (sock, msg, args, user) => {
   
   try {
     await sock.sendMessage(msg.key.remoteJid, { text: '💻 Generating code...' }, { quoted: msg });
-    
-    const response = await axios.post(process.env.DEEPSEEK_API_URL || 'https://api.deepseek.com/v1/chat/completions', {
-      model: 'deepseek-chat',
+    const { openRouterChat } = require('./services/openrouter');
+    const response = await openRouterChat({
       messages: [
         { role: 'system', content: 'You are a programming expert. Provide clean, well-commented code with explanations.' },
         { role: 'user', content: prompt }
       ],
-      max_tokens: 1500
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
+      task: 'code',
+      maxTokens: 1500,
       timeout: 30000
     });
-    
-    return `💻 *Code Assistant:*\n\n${response.data.choices[0].message.content}`;
+    return `💻 *Code Assistant:*\n\n${response.text}`;
   } catch (err) {
-    return '❌ Code generation failed.';
+    return `❌ ${err.publicMessage || 'Code generation failed.'}`;
   }
 }, { category: 'ai' });
 
@@ -159,22 +153,17 @@ registerCommand('fix', async (sock, msg, args, user) => {
   try {
     await sock.sendMessage(msg.key.remoteJid, { text: '🔧 Debugging...' }, { quoted: msg });
     
-    const response = await axios.post(process.env.DEEPSEEK_API_URL || 'https://api.deepseek.com/v1/chat/completions', {
-      model: 'deepseek-chat',
+    const { openRouterChat } = require('./services/openrouter');
+    const response = await openRouterChat({
       messages: [
         { role: 'system', content: 'Fix the following code and explain what was wrong:' },
         { role: 'user', content: code }
       ],
-      max_tokens: 1500
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
+      task: 'code',
+      maxTokens: 1500,
       timeout: 30000
     });
-    
-    return `🔧 *Fixed Code:*\n\n${response.data.choices[0].message.content}`;
+    return `🔧 *Fixed Code:*\n\n${response.text}`;
   } catch (err) {
     return '❌ Debug failed.';
   }
@@ -187,22 +176,17 @@ registerCommand('explain', async (sock, msg, args, user) => {
   try {
     await sock.sendMessage(msg.key.remoteJid, { text: '📚 Explaining...' }, { quoted: msg });
     
-    const response = await axios.post(process.env.DEEPSEEK_API_URL || 'https://api.deepseek.com/v1/chat/completions', {
-      model: 'deepseek-chat',
+    const { openRouterChat } = require('./services/openrouter');
+    const response = await openRouterChat({
       messages: [
         { role: 'system', content: 'Explain this in simple terms that anyone can understand:' },
         { role: 'user', content: text }
       ],
-      max_tokens: 1000
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
+      task: 'text',
+      maxTokens: 1000,
       timeout: 30000
     });
-    
-    return `📚 *Explanation:*\n\n${response.data.choices[0].message.content}`;
+    return `📚 *Explanation:*\n\n${response.text}`;
   } catch (err) {
     return '❌ Explanation failed.';
   }
@@ -680,20 +664,21 @@ registerCommand('audiomeme', async (sock, msg, args, user) => {
 registerCommand('text2img', async (sock, msg, args, user) => {
   const text = args.join(' ');
   if (!text) return '❌ Usage: .text2img <text>';
-  
   try {
-    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating...' }, { quoted: msg });
-    
-    const url = `https://image.pollinations.ai/prompt/text%20art%20${encodeURIComponent(text)}?width=1024&height=1024&nologo=true&seed=${Date.now()}`;
-    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 60000 });
-    
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(res.data),
-      caption: `🎨 "${text}"`
-    }, { quoted: msg });
+    const { openRouterImage } = require('./services/openrouter');
+    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating with OpenRouter...' }, { quoted: msg });
+    const result = await openRouterImage({ prompt: `Text art: ${text}` });
+    for (const output of result.outputs) {
+      if (output.b64_json) {
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(output.b64_json, 'base64'), caption: `🎨 "${text}"` }, { quoted: msg });
+      } else if (output.url) {
+        const res = await axios.get(output.url, { responseType: 'arraybuffer', timeout: 180000 });
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(res.data), caption: `🎨 "${text}"` }, { quoted: msg });
+      }
+    }
     return null;
-  } catch (err) {
-    return '❌ Failed to generate image';
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'OpenRouter image generation failed.'}`;
   }
 }, { category: 'media' });
 

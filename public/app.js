@@ -214,7 +214,40 @@ function showPage(page) {
     
     if (page === 'commands') loadDashboardCommands();
     if (page === 'servers') loadServers();
+    if (page === 'settings') loadSavedSettings();
     if (page === 'overview') loadDashboardData();
+    if (page === 'profile') loadProfile();
+}
+
+function loadProfile() {
+    const profileName = document.getElementById('profileName');
+    const profileEmail = document.getElementById('profileEmail');
+    const profilePlan = document.getElementById('profilePlan');
+    const profileServer = document.getElementById('profileServer');
+    if (profileName) profileName.textContent = currentUser?.username || 'User';
+    if (profileEmail) profileEmail.textContent = currentUser?.email || '';
+    if (profilePlan) profilePlan.textContent = currentUser?.subscription?.plan || 'free';
+    if (profileServer) profileServer.textContent = currentUser?.serverSelection?.serverId || 'server-one';
+}
+
+function loadSavedSettings() {
+    const settings = currentUser?.botSettings || {};
+    const setChecked = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.checked = Boolean(value);
+    };
+    setChecked('settingAutoReply', settings.autoReply);
+    setChecked('settingWelcome', settings.welcomeMessage);
+    setChecked('settingAiMode', settings.aiMode);
+    setChecked('settingAutoRead', settings.autoRead);
+    setChecked('settingPrivateAutoReply', settings.privateChatAutoReply);
+    setChecked('settingGroupAutoReply', settings.groupAutoReply);
+    const personality = document.getElementById('settingPersonality');
+    if (personality) personality.value = settings.personality || 'friendly';
+    const instructions = document.getElementById('settingSystemInstructions');
+    if (instructions) instructions.value = settings.systemInstructions || '';
+    const allowedChats = document.getElementById('settingAllowedChats');
+    if (allowedChats) allowedChats.value = (settings.allowedChats || []).join(', ');
 }
 
 async function loadDashboardData() {
@@ -519,7 +552,15 @@ async function saveSettings() {
         autoReply: document.getElementById('settingAutoReply')?.checked || false,
         welcomeMessage: document.getElementById('settingWelcome')?.checked || false,
         aiMode: document.getElementById('settingAiMode')?.checked || false,
-        autoRead: document.getElementById('settingAutoRead')?.checked || false
+        autoRead: document.getElementById('settingAutoRead')?.checked || false,
+        privateChatAutoReply: document.getElementById('settingPrivateAutoReply')?.checked || false,
+        groupAutoReply: document.getElementById('settingGroupAutoReply')?.checked || false,
+        personality: document.getElementById('settingPersonality')?.value || 'friendly',
+        systemInstructions: document.getElementById('settingSystemInstructions')?.value || '',
+        allowedChats: (document.getElementById('settingAllowedChats')?.value || '')
+            .split(',')
+            .map(value => value.trim())
+            .filter(Boolean)
     };
     
     try {
@@ -531,6 +572,8 @@ async function saveSettings() {
             },
             body: JSON.stringify(settings)
         });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
         alert('✅ Settings saved successfully!');
     } catch (err) {
         alert('❌ Failed to save settings');
@@ -550,38 +593,54 @@ async function loadServers() {
         });
         const data = await res.json();
         const servers = data.servers || [];
-        const current = data.current || 'ng-1';
+        const current = data.current || 'server-one';
         
         grid.innerHTML = servers.map(server => `
-            <div class="server-card ${server.id === current ? 'active' : ''}" onclick="selectServer('${server.id}')">
+            <div class="server-card ${server.id === current ? 'active' : ''} ${server.status !== 'online' ? 'disabled' : ''}" onclick="${server.status === 'online' ? `selectServer('${server.id}')` : 'return false'}">
                 <div class="server-status ${server.status}"></div>
                 <h4>${server.name}</h4>
                 <p>📍 ${server.location}</p>
                 <span class="ping">⚡ ${server.ping}</span>
+                ${server.activeUsers !== undefined ? `<span class="ping">👥 ${server.activeUsers} active</span>` : ''}
+                ${server.load ? `<span class="ping">📈 ${server.load}</span>` : ''}
             </div>
         `).join('');
     } catch (err) {
         grid.innerHTML = `
-            <div class="server-card active" onclick="selectServer('ng-1')">
+            <div class="server-card active" onclick="selectServer('server-one')">
                 <div class="server-status online"></div>
-                <h4>Nigeria Server 1</h4>
-                <p>📍 Lagos</p>
-                <span class="ping">⚡ 15ms</span>
+                <h4>SERVER ONE</h4>
+                <p>📍 Primary</p>
+                <span class="ping">⚡ Local</span>
             </div>
-            <div class="server-card" onclick="selectServer('ng-2')">
-                <div class="server-status online"></div>
-                <h4>Nigeria Server 2</h4>
-                <p>📍 Abuja</p>
-                <span class="ping">⚡ 22ms</span>
+            <div class="server-card disabled">
+                <div class="server-status offline"></div>
+                <h4>SERVER TWO</h4>
+                <p>📍 Not configured</p>
+                <span class="ping">⚡ unavailable</span>
             </div>
         `;
     }
 }
 
-function selectServer(serverId) {
-    document.querySelectorAll('.server-card').forEach(card => card.classList.remove('active'));
-    if (event?.currentTarget) event.currentTarget.classList.add('active');
-    alert(`Server ${serverId} selected!`);
+async function selectServer(serverId) {
+    try {
+        const res = await fetch(`${API_URL}/servers/select`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`
+            },
+            body: JSON.stringify({ serverId })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unable to select server');
+        document.querySelectorAll('.server-card').forEach(card => card.classList.remove('active'));
+        alert(`✅ ${data.message}`);
+        loadServers();
+    } catch (err) {
+        alert(`❌ ${err.message}`);
+    }
 }
 
 // Utility

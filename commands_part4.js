@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { openRouterChat, publicError } = require('./services/openrouter');
 const { commands, registerCommand, reply } = require('./commands_part1');
 
 // Helper function for AI responses (duplicate here to avoid circular dependency)
@@ -12,20 +13,15 @@ Respond in a casual, warm Nigerian Pidgin English style like "I dey, how your si
 Be conversational, use emojis, and let them know the owner will reply soon. Keep responses short and friendly.`;
     }
 
-    const response = await axios.post(process.env.DEEPSEEK_API_URL, {
-      model: 'deepseek-chat',
+    const result = await openRouterChat({
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: prompt }
       ],
-      max_tokens: 500
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
-        'Content-Type': 'application/json'
-      }
+      task: 'text',
+      maxTokens: 500
     });
-    return response.data.choices[0].message.content;
+    return result.text;
   } catch (err) {
     console.error('AI Error:', err.message);
     return 'AI service unavailable. Please try again later.';
@@ -54,26 +50,21 @@ registerCommand('gpt', async (sock, msg, args, user) => {
 registerCommand('imagine', async (sock, msg, args, user) => {
   const prompt = args.join(' ');
   if (!prompt) return '❌ Provide image description!';
-
   try {
-    await sock.sendMessage(msg.key.remoteJid, {
-      text: '🎨 Generating image...'
-    }, { quoted: msg });
-
-    // Using Pollinations AI (free, no API key needed)
-    const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true`;
-
-    const response = await axios.get(imageUrl, { responseType: 'arraybuffer' });
-
-    await sock.sendMessage(msg.key.remoteJid, {
-      image: Buffer.from(response.data),
-      caption: `🎨 *Prompt:* ${prompt}\n\nPowered by Wiz AI Pro`
-    }, { quoted: msg });
-
+    const { openRouterImage } = require('./services/openrouter');
+    await sock.sendMessage(msg.key.remoteJid, { text: '🎨 Generating image with OpenRouter...' }, { quoted: msg });
+    const result = await openRouterImage({ prompt });
+    for (const output of result.outputs) {
+      if (output.b64_json) {
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(output.b64_json, 'base64'), caption: `🎨 *Prompt:* ${prompt}` }, { quoted: msg });
+      } else if (output.url) {
+        const response = await axios.get(output.url, { responseType: 'arraybuffer', timeout: 180000 });
+        await sock.sendMessage(msg.key.remoteJid, { image: Buffer.from(response.data), caption: `🎨 *Prompt:* ${prompt}` }, { quoted: msg });
+      }
+    }
     return null;
-  } catch (err) {
-    console.error('Imagine error:', err);
-    return '❌ Failed to generate image: ' + err.message;
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'OpenRouter image generation failed.'}`;
   }
 }, { category: 'ai' });
 
@@ -85,23 +76,18 @@ registerCommand('translate', async (sock, msg, args, user) => {
   const text = args.slice(1).join(' ');
 
   try {
-    // Using MyMemory API (free)
-    const res = await axios.get(`https://api.mymemory.translated.net/get`, {
-      params: {
-        q: text,
-        langpair: `auto|${lang}`
-      }
+    const { openRouterChat } = require('./services/openrouter');
+    const result = await openRouterChat({
+      task: 'text',
+      messages: [
+        { role: 'system', content: `Translate faithfully into ${lang}. Return only the translated text.` },
+        { role: 'user', content: text }
+      ],
+      maxTokens: 1000
     });
-
-    if (res.data.responseStatus === 200) {
-      return `🌐 *Translation (${res.data.responseData.from} → ${lang}):*\n\n${res.data.responseData.translatedText}`;
-    } else {
-      // Fallback to Lingva
-      const fallback = await axios.get(`https://lingva.ml/api/v1/auto/${lang}/${encodeURIComponent(text)}`);
-      return `🌐 *Translation:*\n\n${fallback.data.translation}`;
-    }
-  } catch (err) {
-    return '❌ Translation failed: ' + err.message;
+    return `🌐 *Translation (${lang}):*\n\n${result.text}`;
+  } catch (error) {
+    return `❌ ${error.publicMessage || error.message || 'Translation failed.'}`;
   }
 }, { category: 'ai' });
 

@@ -19,10 +19,19 @@ const userSchema = new mongoose.Schema({
   },
   botSettings: {
     autoReply: { type: Boolean, default: false },
+    privateChatAutoReply: { type: Boolean, default: true },
+    groupAutoReply: { type: Boolean, default: false },
+    personality: { type: String, default: 'friendly' },
+    systemInstructions: { type: String, default: '', maxlength: 4000 },
+    allowedChats: [{ type: String }],
     welcomeMessage: { type: Boolean, default: true },
     antiDelete: { type: Boolean, default: false },
     autoRead: { type: Boolean, default: true },
     aiMode: { type: Boolean, default: false }
+  },
+  serverSelection: {
+    serverId: { type: String, default: 'server-one' },
+    selectedAt: { type: Date }
   },
   stats: {
     messagesProcessed: { type: Number, default: 0 },

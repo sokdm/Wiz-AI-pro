@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "check": "node --check server.js && node --check server_part1.js && node --check server_part2.js && node --check server_part3.js && node --check server_part4.js && node --check commands.js && node --check services/openrouter.js && node --check services/media-ai.js"
   },
   "dependencies": {
     "@distube/ytdl-core": "^4.16.12",

@@ -576,13 +576,12 @@ registerCommand('ai', async (sock, msg, args, user) => {
   if (!prompt) return '❌ Ask me anything!';
   
   try {
-    const response = await axios.post(process.env.DEEPSEEK_API_URL, {
-      model: 'deepseek-chat',
-      messages: [{ role: 'user', content: prompt }]
-    }, {
-      headers: { 'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}` }
+    const { openRouterChat } = require('../services/openrouter');
+    const response = await openRouterChat({
+      messages: [{ role: 'user', content: prompt }],
+      task: 'text'
     });
-    return `🤖 *AI Response:*\n\n${response.data.choices[0].message.content}`;
+    return `🤖 *AI Response:*\n\n${response.text}`;
   } catch (err) {
     return '❌ AI unavailable';
   }

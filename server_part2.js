@@ -1,6 +1,6 @@
 const { handleAIResponse, sendStreamResponse, sendWelcomeMessage, activeSessions } = require('./server_part1');
 const User = require('./models/User');
-const { commands, antilinkGroups, welcomeGroups, goodbyeGroups, getGroupMetadata, reply, antispamGroups, spamTracker, isBanned, getWarnings, filters } = require('./commands');
+const { commands, antilinkGroups, welcomeGroups, goodbyeGroups, getGroupMetadata, isAdmin, reply, antispamGroups, spamTracker, isBanned, getWarnings, filters } = require('./commands');
 const { PIDGIN_RESPONSES, detectIntent, getRandomResponse, checkFilterAndKick } = require('./commands_part7');
 
 const userAIContexts = new Map();
@@ -189,6 +189,14 @@ function setupMessageHandler(sock, sessionId, userId) {
               }
             }
 
+            if (commands[cmd].adminOnly && isGroup) {
+              const allowed = await isAdmin(sock, remoteJid, sender);
+              if (!allowed) {
+                await reply(sock, remoteJid, '❌ This command requires group admin permission!', msg);
+                return;
+              }
+            }
+
             const result = await commands[cmd].handler(sock, msg, args, user);
             if (result) {
               await sendStreamResponse(sock, remoteJid, result, msg);
@@ -212,7 +220,9 @@ function setupMessageHandler(sock, sessionId, userId) {
       }
 
       // Group chatbot
-      if (isGroup && global.chatbotGroups && global.chatbotGroups.has(remoteJid) && !messageText.startsWith('.')) {
+      if (isGroup && user.botSettings.groupAutoReply !== false &&
+          user.botSettings.autoReply !== false &&
+          global.chatbotGroups && global.chatbotGroups.has(remoteJid) && !messageText.startsWith('.')) {
         if (sender === sock.user.id) return;
 
         const cooldownKey = `${remoteJid}-${sender}`;
@@ -232,7 +242,12 @@ function setupMessageHandler(sock, sessionId, userId) {
       }
 
       // SMART DM AUTO-REPLY
-      if (!isGroup && !msg.key.fromMe && user.botSettings.aiMode && !messageText.startsWith('.')) {
+      if (!isGroup && !msg.key.fromMe &&
+          (user.botSettings.autoReply !== false || user.botSettings.aiMode) &&
+          (user.botSettings.privateChatAutoReply !== false) &&
+          !messageText.startsWith('.')) {
+        const allowedChats = user.botSettings.allowedChats || [];
+        if (allowedChats.length && !allowedChats.includes(remoteJid)) return;
         // Check if owner is online
         if (isOwnerOnline(userId)) {
           console.log(`[${sessionId}] Owner ${ownerName} is online, skipping AI reply`);
@@ -266,7 +281,11 @@ function setupMessageHandler(sock, sessionId, userId) {
         console.log(`[${sessionId}] DM reply ${tracker.count}/${MAX_DM_REPLIES} for ${remoteJid}`);
 
         const context = tracker.count > 2 ? 'dm_conversation' : 'general';
-        const aiResponse = await handleAIResponse(messageText, context, ownerName);
+        const memoryKey = `${userId}:${remoteJid}`;
+        const history = userAIContexts.get(memoryKey) || [];
+        const aiResponse = await handleAIResponse(messageText, context, ownerName, user.botSettings, history);
+        history.push({ role: 'user', content: messageText }, { role: 'assistant', content: aiResponse });
+        userAIContexts.set(memoryKey, history.slice(-12));
 
         // Add friendly note on first reply
         let finalResponse = aiResponse;
@@ -279,9 +298,11 @@ function setupMessageHandler(sock, sessionId, userId) {
 
       // AI when mentioned in groups
       if (isGroup && user.botSettings.aiMode &&
+          user.botSettings.autoReply !== false &&
+          user.botSettings.groupAutoReply !== false &&
           msg.message.extendedTextMessage?.contextInfo?.mentionedJid?.includes(sock.user.id) &&
           !messageText.startsWith('.')) {
-        const aiResponse = await handleAIResponse(messageText.replace(/@\d+/g, '').trim(), 'general', ownerName);
+        const aiResponse = await handleAIResponse(messageText.replace(/@\d+/g, '').trim(), 'general', ownerName, user.botSettings);
         await sendStreamResponse(sock, remoteJid, `🤖 ${aiResponse}`, msg);
       }
 

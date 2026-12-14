@@ -17,6 +17,146 @@
     --glass: rgba(255,255,255,0.05);
 }
 
+/* WIZ AI PRO SaaS refresh */
+:root {
+    --primary: #2563eb;
+    --primary-light: #60a5fa;
+    --secondary: #38bdf8;
+    --accent: #22d3ee;
+    --dark: #0f172a;
+    --darker: #020617;
+    --card: rgba(15,23,42,0.82);
+    --border: rgba(148,163,184,0.18);
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+}
+
+body {
+    font-family: Inter, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg, #020617 0%, #0f172a 55%, #020617 100%);
+}
+
+.navbar {
+    background: rgba(2,6,23,0.82);
+    border-bottom-color: rgba(148,163,184,0.12);
+}
+
+.gradient-sphere {
+    opacity: 0.18;
+    filter: blur(100px);
+}
+
+.sphere-1 { background: #2563eb; }
+.sphere-2 { background: #0891b2; }
+.sphere-3 { background: #1d4ed8; }
+
+.grid-overlay {
+    background-image:
+        linear-gradient(rgba(59,130,246,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.06) 1px, transparent 1px);
+}
+
+.btn-primary,
+.btn-glow {
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(37,99,235,0.22);
+}
+
+.btn-outline {
+    border-color: rgba(96,165,250,0.55);
+    color: #bfdbfe;
+}
+
+.feature-card,
+.stat-card,
+.connection-card,
+.setting-item,
+.server-card,
+.modal-content {
+    background: rgba(15,23,42,0.78);
+    border: 1px solid rgba(148,163,184,0.14);
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(2,6,23,0.22);
+}
+
+.feature-card:hover,
+.stat-card:hover,
+.server-card:hover {
+    border-color: rgba(96,165,250,0.42);
+    transform: translateY(-4px);
+}
+
+.settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.setting-wide {
+    grid-column: 1 / -1;
+}
+
+.setting-item textarea,
+.setting-item input[type="text"],
+.setting-item select {
+    width: min(100%, 420px);
+    margin-left: auto;
+}
+
+.setting-item textarea,
+.setting-item input[type="text"] {
+    background: rgba(2,6,23,0.65);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 12px;
+}
+
+.server-card.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    filter: grayscale(0.4);
+}
+
+.server-status.offline { background: var(--danger); }
+
+.dashboard {
+    background: rgba(2,6,23,0.72);
+}
+
+.dashboard-sidebar {
+    background: rgba(15,23,42,0.88);
+    border-right: 1px solid var(--border);
+}
+
+.sidebar-link {
+    border-radius: 10px;
+}
+
+.sidebar-link.active {
+    background: rgba(37,99,235,0.15);
+    color: #93c5fd;
+}
+
+@media (max-width: 800px) {
+    .settings-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .setting-wide {
+        grid-column: auto;
+    }
+
+    .setting-item textarea,
+    .setting-item input[type="text"],
+    .setting-item select {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
 * {
     margin: 0;
     padding: 0;
