@@ -138,11 +138,17 @@ async function sendWelcomeMessage(sock, userId, phoneNumber) {
 Your WhatsApp is now linked and the bot is ready.
 Send .menu in this chat to see the available commands.`;
 
-    await sock.sendMessage(jid, { text: welcomeText });
+    try {
+      await sock.sendMessage(jid, { text: welcomeText });
+    } catch (primaryError) {
+      const fallbackJid = resolveWelcomeJid(undefined, phoneNumber);
+      if (!fallbackJid || fallbackJid === jid) throw primaryError;
+      await sock.sendMessage(fallbackJid, { text: welcomeText });
+    }
     console.log(`[${userId}] ✅ WhatsApp welcome message sent`);
 
   } catch (err) {
-    console.error(`[${userId}] WhatsApp welcome message failed (${err.name || 'Error'}${err.code ? `, ${err.code}` : ''})`);
+    console.error(`[${userId}] WhatsApp welcome message failed (${err.name || 'Error'}${err.code ? `, ${err.code}` : ''}): ${err.message || 'Unknown send error'}`, err.data || '');
   }
 }
 

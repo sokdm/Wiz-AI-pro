@@ -17,6 +17,8 @@ const DM_COOLDOWN = 30 * 60 * 1000;
 // Owner presence tracking per bot instance
 const ownerStatusMap = new Map();
 const OWNER_OFFLINE_TIMEOUT = 5 * 60 * 1000;
+const viewOnceCache = new Map();
+global.viewOnceCache = viewOnceCache;
 
 function checkSpam(groupId, userId) {
   if (!antispamGroups.has(groupId)) return false;
@@ -116,7 +118,22 @@ function setupMessageHandler(sock, sessionId, userId) {
   });
 
   sock.ev.on('messages.upsert', async (m) => {
-    const msg = m.messages[0];
+    for (const msg of m.messages || []) {
+      const message = msg.message;
+      const isViewOnce = message?.viewOnceMessage || message?.viewOnceMessageV2 || message?.viewOnceMessageV2Extension ||
+        message?.imageMessage?.viewOnce || message?.videoMessage?.viewOnce || message?.audioMessage?.viewOnce;
+
+      if (isViewOnce) {
+        console.log('VIEW-ONCE RECEIVED:', JSON.stringify(message, (key, value) =>
+          typeof value === 'string' && value.length > 80 ? value.slice(0, 80) + '...' : value, 2));
+        if (msg.key?.id) {
+          viewOnceCache.set(msg.key.id, message);
+          setTimeout(() => viewOnceCache.delete(msg.key.id), 60 * 60 * 1000);
+        }
+      }
+    }
+
+    const msg = m.messages?.[0];
     if (!msg) return;
 
     const messageText = msg.message?.conversation || msg.message?.extendedTextMessage?.text || '';

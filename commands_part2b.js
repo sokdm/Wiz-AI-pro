@@ -1,4 +1,4 @@
-const { downloadMediaMessage, normalizeMessageContent } = require('@whiskeysockets/baileys');
+const { downloadContentFromMessage, downloadMediaMessage, normalizeMessageContent } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const axios = require('axios');
 const fs = require('fs-extra');
@@ -199,57 +199,53 @@ registerCommand('toimg', async (sock, msg, args, user) => {
 // 33. VV - View Once Saver
 registerCommand('vv', async (sock, msg, args, user) => {
   try {
-    const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
-    const quotedMessage = contextInfo?.quotedMessage;
-    if (!contextInfo || !quotedMessage) {
-      return '❌ Reply to a view-once message with .vv';
-    }
+    const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    if (!ctx) return '❌ Reply to a view-once message with .vv';
 
-    const normalizedMessage = normalizeMessageContent(quotedMessage) || quotedMessage;
-    const image = normalizedMessage.imageMessage;
-    const video = normalizedMessage.videoMessage;
-    const audio = normalizedMessage.audioMessage;
-    const isViewOnceImage = image?.viewOnce === true;
-    const isViewOnceVideo = video?.viewOnce === true;
-    const isViewOnceAudio = audio?.viewOnce === true;
+    const q = global.viewOnceCache?.get(ctx.stanzaId) || ctx.quotedMessage;
+    if (!q) return '❌ Could not find the replied-to message. Ask the sender to resend it.';
 
-    if (!isViewOnceImage && !isViewOnceVideo && !isViewOnceAudio) {
-      return '❌ Not a view-once message! Reply to a view-once photo/video/audio.';
-    }
+    const inner = q.viewOnceMessageV2?.message ||
+      q.viewOnceMessageV2Extension?.message ||
+      q.viewOnceMessage?.message ||
+      normalizeMessageContent(q) || q;
+    const type = Object.keys(inner).find(key =>
+      ['imageMessage', 'videoMessage', 'audioMessage'].includes(key)
+    );
+    if (!type) return 'That is not a view-once photo, video or voice note.';
 
-    const viewOnceMedia = image || video || audio;
-    if (!viewOnceMedia.mediaKey?.length) {
+    const media = inner[type];
+    if (!media?.mediaKey?.length) {
       return '❌ WhatsApp did not provide the media key for this view-once message. Ask the sender to resend it as regular media.';
     }
 
-    const buffer = await downloadQuotedMedia(sock, msg, contextInfo, normalizedMessage);
+    const stream = await downloadContentFromMessage(media, type.replace('Message', ''));
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const buffer = Buffer.concat(chunks);
 
-    if (!buffer) {
-      return '❌ Failed to download media!';
-    }
-
-    if (isViewOnceImage) {
+    if (type === 'imageMessage') {
       await sock.sendMessage(msg.key.remoteJid, {
         image: buffer,
-        caption: '💾 View-once saved!\n\nPowered by Wiz AI Pro'
+        caption: media.caption || ''
       }, { quoted: msg });
-    } else if (isViewOnceVideo) {
+    } else if (type === 'videoMessage') {
       await sock.sendMessage(msg.key.remoteJid, {
         video: buffer,
-        caption: '💾 View-once saved!\n\nPowered by Wiz AI Pro'
+        caption: media.caption || ''
       }, { quoted: msg });
-    } else if (isViewOnceAudio) {
+    } else {
       await sock.sendMessage(msg.key.remoteJid, {
         audio: buffer,
-        mimetype: audio.mimetype || 'audio/mp4',
-        ptt: audio.ptt || false
+        mimetype: media.mimetype || 'audio/mpeg',
+        ptt: !!media.ptt
       }, { quoted: msg });
     }
 
     return null;
   } catch (err) {
     console.error('VV error:', err);
-    return '❌ Failed: ' + err.message;
+    return `❌ Failed to retrieve view-once media: ${err.message || 'download error'}`;
   }
 }, { category: 'media' });
 
