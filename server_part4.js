@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const axios = require('axios');
 const fs = require('fs-extra');
 const path = require('path');
+const http = require('http');
 const reconnectingUsers = new Set();
 
 // ==================== AUTH ROUTES ====================
@@ -346,8 +347,10 @@ app.get('/healthz', (req, res) => {
 // ==================== START SERVER ====================
 
 const PORT = process.env.PORT || 8090;
+const httpServer = http.createServer(app);
+require('./services/trivia-platform').initializeTriviaPlatform(app, httpServer);
 
-app.listen(PORT, () => {
+httpServer.listen(PORT, () => {
   console.log(`
 ╔════════════════════════════════════╗
 ║     🤖 WIZ AI PRO SERVER 🤖        ║

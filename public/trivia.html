@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10111d">
+  <title>Trivia Clash — WIZ AI PRO</title>
+  <link rel="stylesheet" href="trivia.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="trivia.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="WIZ AI PRO home"><span class="brand-mark">w.</span><span>WIZ <b>GAMES</b></span></a>
+    <div class="connection"><span id="connectionDot" class="connection-dot"></span><span id="connectionLabel">Checking room…</span></div>
+  </header>
+
+  <main class="shell">
+    <section id="gate" class="gate">
+      <div class="eyebrow"><span class="eyebrow-line"></span> WHATSAPP PARTY MODE</div>
+      <h1>Trivia <span>Clash</span></h1>
+      <p class="lead">A live, group-powered quiz. Your WhatsApp command verifies your seat; the browser handles the buzzer.</p>
+      <div class="gate-card">
+        <div class="gate-icon">✦</div>
+        <div>
+          <h2 id="gateTitle">Join from your WhatsApp group</h2>
+          <p id="gateDescription">Run <code>.game trivia</code> to host, or <code>.game join CODE</code> to play. WIZ sends your private dashboard link directly to WhatsApp.</p>
+          <div class="gate-code-row" id="gateRoomRow" hidden>
+            <span>ROOM</span><strong id="gateRoomCode"></strong>
+          </div>
+        </div>
+      </div>
+      <p class="source-note">Questions are fetched live from Open Trivia Database. No generated or placeholder questions.</p>
+      <p id="gateError" class="error-message" role="alert" hidden></p>
+    </section>
+
+    <section id="game" class="game hidden" aria-live="polite">
+      <div class="game-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> LIVE TRIVIA ROOM</div>
+          <h1>Trivia <span>Clash</span></h1>
+        </div>
+        <div class="room-chip"><span>ROOM</span><strong id="roomCode"></strong></div>
+      </div>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section id="waitingPanel" class="panel waiting-panel hidden">
+        <div class="panel-heading">
+          <div><p class="kicker">THE LOBBY</p><h2>Players &amp; settings</h2></div>
+          <span id="lobbyStatus" class="status-pill">WAITING</span>
+        </div>
+        <div class="lobby-grid">
+          <div class="player-column">
+            <div class="subheading"><span>Players</span><span id="playerCount"></span></div>
+            <div id="players" class="player-list"></div>
+            <div class="ready-row">
+              <button id="readyButton" class="button button-soft" type="button">I’m ready</button>
+              <span id="readyHint" class="muted">The host can start once everyone is ready.</span>
+            </div>
+          </div>
+          <div id="settingsPanel" class="settings-card">
+            <div class="subheading"><span>Round settings</span><span class="host-tag">HOST</span></div>
+            <label>Category
+              <select id="category">
+                <option>General Knowledge</option><option>Entertainment</option><option>Science</option>
+                <option>Technology</option><option>Sports</option><option>Geography</option>
+                <option>History</option><option>Mathematics</option>
+              </select>
+            </label>
+            <div class="form-pair">
+              <label>Difficulty
+                <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+              </label>
+              <label>Questions
+                <select id="questionCount"><option>5</option><option>8</option><option selected>10</option><option>12</option><option>15</option></select>
+              </label>
+            </div>
+            <label>Seconds per question
+              <select id="secondsPerQuestion">
+                <option value="10">10 seconds</option><option value="15">15 seconds</option>
+                <option value="20" selected>20 seconds</option><option value="30">30 seconds</option>
+                <option value="45">45 seconds</option><option value="60">60 seconds</option>
+              </select>
+            </label>
+            <button id="startButton" class="button button-primary full-width" type="button">Start the clash <span>→</span></button>
+            <p class="settings-footnote">Questions load from Open Trivia Database when the host starts.</p>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <label class="profile-edit">Your display name <input id="displayName" maxlength="24" autocomplete="nickname" placeholder="Choose a name"></label>
+          <button id="saveNameButton" class="text-button" type="button">Save name</button>
+          <button id="endButton" class="text-button danger-text" type="button">Cancel room</button>
+        </div>
+      </section>
+
+      <section id="playingPanel" class="play-layout hidden">
+        <div class="panel question-panel">
+          <div class="question-meta">
+            <span id="questionNumber" class="question-number">QUESTION 01</span>
+            <span id="categoryLabel" class="category-pill"></span>
+          </div>
+          <div class="timer-row"><div class="timer-track"><div id="timerBar" class="timer-bar"></div></div><strong id="timerText">--</strong></div>
+          <h2 id="questionText" class="question-text"></h2>
+          <div id="answers" class="answer-list"></div>
+          <p id="answerFeedback" class="answer-feedback" aria-live="polite"></p>
+          <div id="roundResult" class="round-result hidden"></div>
+        </div>
+        <aside class="panel scoreboard">
+          <div class="panel-heading"><div><p class="kicker">LIVE STANDINGS</p><h2>Leaderboard</h2></div><span class="score-icon">✦</span></div>
+          <div id="liveScores" class="score-list"></div>
+          <div class="score-note">Correct answers score more when you answer quickly.</div>
+          <button id="endGameButton" class="button button-soft full-width" type="button">End game</button>
+        </aside>
+      </section>
+
+      <section id="resultsPanel" class="panel results-panel hidden">
+        <div class="result-banner"><span class="result-star">✦</span><p class="kicker">FINAL STANDINGS</p><h2 id="winnerTitle">Game complete</h2><p id="resultSummary" class="muted"></p></div>
+        <div id="finalScores" class="final-score-list"></div>
+        <button id="playAgainInfo" class="button button-primary" type="button">Start another game <span>→</span></button>
+        <p class="settings-footnote">To create another room, run <code>.game trivia</code> in the WhatsApp group.</p>
+      </section>
+      <footer class="game-footer"><span>Verified through WhatsApp</span><span>·</span><span>Open Trivia Database questions</span></footer>
+    </section>
+  </main>
+</body>
+</html>

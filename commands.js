@@ -18,6 +18,11 @@ registerMediaAICommands({ commands, registerCommand });
 const PluginManager = require('./services/plugin-manager');
 const pluginManager = new PluginManager({ commands, registerCommand });
 pluginManager.loadAll();
+require('./services/trivia-command').registerTriviaCommand({
+  registerCommand,
+  getGroupMetadata,
+  isAdmin
+});
 
 registerCommand('plugins', async (sock, msg, args) => {
   const action = args[0]?.toLowerCase();

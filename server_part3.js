@@ -6,6 +6,7 @@ const User = require('./models/User');
 const { sendWelcomeMessage, activeSessions, logger } = require('./server_part1');
 const { setupMessageHandler } = require('./server_part2');
 const { normalizeWhatsAppPhoneNumber } = require('./services/whatsapp-phone');
+const { registerBotSocket, unregisterBotSocket } = require('./services/trivia-engine');
 
 async function requestPairingCode(sock, sessionData, phoneNumber) {
   try {
@@ -175,6 +176,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         sessionData.status = 'connected';
         sessionData.hasConnected = true;
         reconnectAttempts = 0;
+        registerBotSocket(userId, sock);
 
         await User.findByIdAndUpdate(userId, {
           'whatsappSession.sessionId': sessionId,
@@ -197,6 +199,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         startHeartbeat();
       } else if (connection === 'close') {
         console.log(`[${sessionId}] Closed. Code: ${statusCode}, Reason: ${DisconnectReason[statusCode] || 'unknown'}`);
+        unregisterBotSocket(userId, sock);
         
         clearTimers();
 
