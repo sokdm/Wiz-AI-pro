@@ -5,41 +5,35 @@ const path = require('path');
 const User = require('./models/User');
 const { sendWelcomeMessage, activeSessions, logger } = require('./server_part1');
 const { setupMessageHandler } = require('./server_part2');
+const { normalizeWhatsAppPhoneNumber } = require('./services/whatsapp-phone');
 
 async function requestPairingCode(sock, sessionData, phoneNumber) {
   try {
-    let cleanPhone = phoneNumber.toString().replace(/\D/g, '');
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = cleanPhone.substring(1);
-    }
-    if (!cleanPhone.startsWith('234') && cleanPhone.length === 10) {
-      cleanPhone = '234' + cleanPhone;
-    }
+    const cleanPhone = normalizeWhatsAppPhoneNumber(phoneNumber);
     if (cleanPhone.length < 12 || cleanPhone.length > 15) {
-      console.log(`[${sessionData.userId}] Invalid phone:`, cleanPhone);
+      console.log(`[${sessionData.userId}] Invalid phone number format for pairing.`);
       return null;
     }
 
-    console.log(`[${sessionData.userId}] Requesting pairing code for:`, cleanPhone);
+    console.log(`[${sessionData.userId}] Requesting WhatsApp pairing code.`);
 
     const code = await sock.requestPairingCode(cleanPhone);
 
     if (code && code.length >= 6) {
       sessionData.pairingCode = code;
-      console.log(`[${sessionData.userId}] ✅ Pairing code:`, code);
-      console.log(`[${sessionData.userId}] ⏳ Enter this code in WhatsApp NOW!`);
+      console.log(`[${sessionData.userId}] ✅ Pairing code generated and ready in the dashboard.`);
       return code;
-    } else {
-      console.log(`[${sessionData.userId}] Invalid code:`, code);
-      return null;
     }
+    console.log(`[${sessionData.userId}] WhatsApp did not return a valid pairing code.`);
+    return null;
   } catch (err) {
-    console.log(`[${sessionData.userId}] ❌ Pairing error:`, err.message);
+    console.log(`[${sessionData.userId}] Pairing request failed (${err.name || 'Error'}${err.code ? `, ${err.code}` : ''}).`);
     return null;
   }
 }
 
 async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = false, existingSessionDir = null) {
+  const normalizedPhone = normalizeWhatsAppPhoneNumber(phoneNumber);
   const sessionId = existingSessionDir ? path.basename(existingSessionDir) : `wiz_${userId}_${Date.now()}`;
   const sessionDir = existingSessionDir
     ? path.resolve(existingSessionDir)
@@ -97,7 +91,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
     const sessionData = {
       sock,
       userId,
-      phoneNumber,
+      phoneNumber: normalizedPhone,
       status: 'connecting',
       pairingCode: null,
       qrCode: null,
@@ -130,7 +124,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
     await User.findByIdAndUpdate(userId, {
       'whatsappSession.sessionId': sessionId,
       'whatsappSession.connected': false,
-      'whatsappSession.phone': phoneNumber
+      'whatsappSession.phone': normalizedPhone
     });
 
     const startHeartbeat = () => {
@@ -167,9 +161,9 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
 
           console.log(`[${sessionId}] QR Code #${sessionData.qrCount} generated`);
 
-          if (phoneNumber && !sessionData.pairingRequested) {
+          if (normalizedPhone && !sessionData.pairingRequested) {
             sessionData.pairingRequested = true;
-            await requestPairingCode(sock, sessionData, phoneNumber);
+            await requestPairingCode(sock, sessionData, normalizedPhone);
           }
         } catch (e) {
           console.error('QR Error:', e);
@@ -185,12 +179,12 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
         await User.findByIdAndUpdate(userId, {
           'whatsappSession.sessionId': sessionId,
           'whatsappSession.connected': true,
-          'whatsappSession.phone': phoneNumber,
+          'whatsappSession.phone': normalizedPhone,
           'whatsappSession.connectedAt': new Date()
         });
 
         if (!welcomeSent) {
-          await sendWelcomeMessage(sock, userId, phoneNumber);
+          await sendWelcomeMessage(sock, userId, normalizedPhone);
           welcomeSent = true;
         }
 
@@ -218,7 +212,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
           activeSessions.delete(sessionId);
           setTimeout(() => {
             console.log(`[${sessionId}] 🔄 Reconnecting with fresh socket...`);
-            createWhatsAppSession(userId, phoneNumber, null, true, sessionDir).catch(err => {
+            createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
               console.error(`[${sessionId}] Reconnect failed:`, err);
             });
           }, 2000);
@@ -245,7 +239,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
           if (reconnectAttempts <= MAX_RECONNECT_ATTEMPTS) {
             setTimeout(() => {
               console.log(`[${sessionId}] 🔄 Reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}...`);
-              createWhatsAppSession(userId, phoneNumber, null, true, sessionDir).catch(err => {
+              createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
                 console.error(`[${sessionId}] Reconnect failed:`, err);
               });
             }, 3000 * reconnectAttempts);
@@ -262,7 +256,7 @@ async function createWhatsAppSession(userId, phoneNumber, res, isReconnect = fal
           if (reconnectAttempts <= MAX_RECONNECT_ATTEMPTS) {
             setTimeout(() => {
               console.log(`[${sessionId}] 🔄 Reconnect attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}...`);
-              createWhatsAppSession(userId, phoneNumber, null, true, sessionDir).catch(err => {
+              createWhatsAppSession(userId, normalizedPhone, null, true, sessionDir).catch(err => {
                 console.error(`[${sessionId}] Reconnect failed:`, err);
               });
             }, 3000 * reconnectAttempts);

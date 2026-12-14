@@ -10,6 +10,7 @@ const fs = require('fs-extra');
 const pino = require('pino');
 const axios = require('axios');
 const { openRouterChat } = require('./services/openrouter');
+const { resolveWelcomeJid } = require('./services/whatsapp-phone');
 require('dotenv').config();
 
 const User = require('./models/User');
@@ -129,10 +130,8 @@ async function sendStreamResponse(sock, remoteJid, text, quotedMsg) {
 
 async function sendWelcomeMessage(sock, userId, phoneNumber) {
   try {
-    let cleanPhone = phoneNumber.toString().replace(/\D/g, '');
-    if (!cleanPhone) throw new Error('WhatsApp phone number is unavailable');
-
-    const jid = `${cleanPhone}@s.whatsapp.net`;
+    const jid = resolveWelcomeJid(sock.user?.id, phoneNumber);
+    if (!jid) throw new Error('WhatsApp recipient is unavailable');
 
     const welcomeText = `🎉 Welcome to WIZ AI PRO!
 
@@ -143,7 +142,7 @@ Send .menu in this chat to see the available commands.`;
     console.log(`[${userId}] ✅ WhatsApp welcome message sent`);
 
   } catch (err) {
-    console.error(`[${userId}] WhatsApp welcome message failed (${err.name || 'Error'})`);
+    console.error(`[${userId}] WhatsApp welcome message failed (${err.name || 'Error'}${err.code ? `, ${err.code}` : ''})`);
   }
 }
 
