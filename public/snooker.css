@@ -4,3 +4,14 @@
 @media(max-width:760px){.topbar{height:56px;padding:0 15px}.shell{padding:20px 13px 22px}.hero{padding:25px 0}.entry-grid{grid-template-columns:1fr;margin-bottom:28px}.entry-card{padding:19px}.room-heading{align-items:start}.room-heading h1{font-size:30px}.room-meta{justify-content:end}.room-code,.role-badge,.spectator-count{padding:6px 8px;font-size:8px}.lobby-layout{grid-template-columns:1fr}.game-layout{grid-template-columns:1fr}.game-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.scoreboard{grid-row:span 2}.table-frame{padding:10px;border-radius:10px}.game-canvas{border-width:4px}.shot-controls{flex-wrap:wrap}.aim-readout{flex:1}.power-control{flex:2}.spin-control{grid-template-columns:auto auto}.shoot-button{flex:1}.table-hint{font-size:8px}.lobby-controls{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.connection{font-size:0}.connection i{width:8px;height:8px}.room-heading{display:block}.room-meta{justify-content:start;margin-top:11px}.seats{grid-template-columns:1fr}.game-sidebar{grid-template-columns:1fr}.scoreboard{grid-row:auto}.game-layout{gap:10px}.audio-panel{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.audio-panel .panel-overline,.audio-panel small{grid-column:1/-1}.lobby-footer{flex-wrap:wrap}.lobby-footer .text-button{margin-left:auto}.shot-controls{gap:8px}.aim-readout{flex-basis:25%}.power-control{flex-basis:35%}.spin-control{grid-template-columns:auto auto}.spin-pad{width:42px;height:42px}.color-control{flex:1}.shoot-button{flex-basis:100%}.portrait-notice{inset:8px}.room-footer span{max-width:45%;text-align:center}}
 @media(orientation:portrait) and (max-width:760px){.portrait-notice{display:flex}}
+
+/* Keep the established WIZ ARCADE navy and cyan palette used by Jetfight. */
+:root{--bg:#090d18;--panel:#0f1727;--panel-2:#121b2c;--line:rgba(190,213,238,.14);--text:#f3f8ff;--muted:#9aa9bc;--gold:#54f0d0;--gold-bright:#a5ffeb;--green:#54f0d0;--red:#ff8e9b}
+body{background:radial-gradient(ellipse at 50% -30%,rgba(84,240,208,.09),transparent 60%),linear-gradient(145deg,#0d1524,#090d18 58%)}
+.entry-card,.club-panel{background:linear-gradient(145deg,rgba(18,27,44,.96),rgba(13,20,34,.97))}
+.table-hint,.chat-form input{background-color:#0c1421}
+.brand-mark,.room-code,.role-badge,.spectator-count,.seat,.lobby-controls,.club-panel,.public-room{border-color:var(--line)}
+.button-green{background:linear-gradient(180deg,#73f5dc,#35c9ae);box-shadow:0 5px 18px rgba(84,240,208,.16)}
+.button-gold{background:linear-gradient(180deg,#8cf7e2,#45cdb7);color:#071b1b}
+.power-control input,.audio-panel input,.toggle-field input{accent-color:#54f0d0}
+.turn-pill,.score-player.active{border-color:rgba(84,240,208,.42)}

@@ -36,6 +36,9 @@ test('sets up the regulation ball count, colours and points', () => {
   assert.equal(balls.filter(ball => ball.color === 'red').length, 15);
   assert.deepEqual(rules.COLOR_ORDER, ['yellow', 'green', 'brown', 'blue', 'pink', 'black']);
   assert.deepEqual(rules.BALL_VALUES, { red: 1, yellow: 2, green: 3, brown: 4, blue: 5, pink: 6, black: 7 });
+  const cue = balls.find(ball => ball.id === 'cue');
+  assert.ok(cue.x <= 200 && Math.hypot(cue.x - 200, cue.y - 250) <= 72);
+  assert.ok(balls.every(ball => ball.id === 'cue' || Math.hypot(ball.x - cue.x, ball.y - cue.y) >= rules.TABLE.radius * 2));
 });
 
 test('a potted red scores one, keeps the visit and makes a colour next', () => {
@@ -82,6 +85,24 @@ test('a no-contact shot is a four point foul and passes the turn', () => {
   assert.equal(result.game.frameScores[1], 4);
   assert.equal(result.game.currentPlayer, 1);
   assert.equal(result.events[0].type, 'foul');
+});
+
+test('a red potted during a foul stays down and is removed from the remaining count', () => {
+  const game = gameWithShot({ redsRemaining: 2 });
+  game.balls[0].x = 850;
+  game.balls[0].y = 50;
+  game.balls[1].x = 920;
+  game.balls[1].y = 50;
+  const yellow = game.balls.find(ball => ball.id === 'yellow');
+  yellow.x = 880;
+  yellow.y = 50;
+  yellow.potted = false;
+
+  const result = shoot(game);
+  assert.ok(result.events.some(event => event.type === 'foul'));
+  assert.equal(result.game.balls.find(ball => ball.id === 'red-1').potted, true);
+  assert.equal(result.game.redsRemaining, 1);
+  assert.equal(result.game.on, 'red');
 });
 
 test('cue ball in hand is restricted to the baulk D and overlapping placement is rejected', () => {

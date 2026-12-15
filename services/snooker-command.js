@@ -36,7 +36,7 @@ async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata })
     '`.game snooker host` — resend your player link.',
     '`.game snooker leave` — leave a waiting room.',
     '`.game snooker leaderboard` — see group results.', '',
-    'Both players open their private links, ready up, then the host starts the match.'
+    'Both players open their private links, ready up, then either player can start the match and edit lobby settings.'
   ].join('\n');
 
   if (!remoteJid?.endsWith('@g.us')) return '❌ Run WIZ SNOOKER commands in the WhatsApp group where you want to play.';

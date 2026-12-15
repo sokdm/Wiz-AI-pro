@@ -323,7 +323,7 @@ async function setReady(room, playerId, ready) {
 }
 
 async function updateSettings(room, playerId, settings) {
-  if (String(room.hostPlayerId) !== String(playerId)) throw createError('Only the host can change match settings.', 403);
+  if (!room.players.some(entry => String(entry.playerId._id || entry.playerId) === String(playerId))) throw createError('Only a seated player can change match settings.', 403);
   if (room.status !== 'waiting') throw createError('Settings are locked after the match starts.', 409);
   if (settings.bestOf !== undefined) {
     const bestOf = Number(settings.bestOf);
@@ -344,7 +344,7 @@ async function updateSettings(room, playerId, settings) {
 }
 
 async function startMatch(room, playerId) {
-  if (String(room.hostPlayerId) !== String(playerId)) throw createError('Only the host can start the match.', 403);
+  if (!room.players.some(entry => String(entry.playerId._id || entry.playerId) === String(playerId))) throw createError('Only a seated player can start the match.', 403);
   if (room.status !== 'waiting' || room.players.length !== 2 || room.players.some(member => !member.ready || !member.joinedAt)) {
     throw createError('Both players must join and ready up before the match starts.', 409);
   }
@@ -462,7 +462,7 @@ async function nextFrame(room, playerId) {
 }
 
 async function rematch(room, playerId) {
-  if (String(room.hostPlayerId) !== String(playerId)) throw createError('Only the host can open a rematch.', 403);
+  if (!room.players.some(entry => String(entry.playerId._id || entry.playerId) === String(playerId))) throw createError('Only a seated player can open a rematch.', 403);
   if (room.status !== 'completed') throw createError('The match has not finished.', 409);
   room.status = 'waiting';
   room.activeGroupJid = room.groupJid;

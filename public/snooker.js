@@ -184,12 +184,13 @@
     }
     localPlayer = state.role === 'player';
     const me = state.players.find(player => player.isYou);
-    $('lobbyControls').hidden = !state.isHost || !localPlayer;
+    $('lobbyControls').hidden = !localPlayer;
     $('readyButton').hidden = !localPlayer;
     $('readyButton').textContent = me?.ready ? 'Cancel ready' : 'I’m ready';
     $('readyButton').classList.toggle('is-ready', Boolean(me?.ready));
     $('readyButton').disabled = !localPlayer || state.status !== 'waiting';
-    $('startButton').hidden = !state.isHost || !localPlayer;
+    $('startButton').hidden = !localPlayer;
+    $('startButton').textContent = state.isHost ? 'Start match' : 'Start when ready';
     $('startButton').disabled = state.players.length !== 2 || !state.players.every(player => player.ready);
     $('leaveButton').hidden = false;
     $('leaveButton').textContent = state.role === 'spectator' ? 'Leave gallery' : state.status === 'completed' ? 'Back to room list' : 'Leave room';
@@ -243,7 +244,7 @@
     $('tableFrame')?.classList.toggle('is-spectator', state.role === 'spectator');
     $('colorControl').hidden = !(current.on === 'color' && current.redsRemaining > 0 && mayShoot);
     $('nextFrameButton').hidden = current.phase !== 'frame-over' || !localPlayer;
-    $('rematchButton').hidden = state.status !== 'completed' || !state.isHost || !localPlayer;
+    $('rematchButton').hidden = state.status !== 'completed' || !localPlayer;
     if (state.status === 'completed') $('lastEvent').textContent = `${state.players[current.currentPlayer]?.name || 'Player'} wins the match`;
     if (current.balls) tableApp?.scene?.getScene('SnookerTable')?.setState(current);
     if (breakOffWait > 0) setTimeout(() => { if (room?.status === 'playing') renderGame(room); }, Math.min(1000, breakOffWait));

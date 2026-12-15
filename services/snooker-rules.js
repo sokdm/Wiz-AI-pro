@@ -13,7 +13,7 @@ const CUSHION_RESTITUTION = 0.88;
 const PLAYER_ACTIONS = new Set(['ready', 'start', 'settings', 'shot', 'next-frame', 'rematch']);
 
 function createRack() {
-  const balls = [{ id: 'cue', color: 'white', x: 220, y: 250, vx: 0, vy: 0, potted: false }];
+  const balls = [{ id: 'cue', color: 'white', x: 160, y: 250, vx: 0, vy: 0, potted: false }];
   const colors = [
     ['yellow', 200, 175], ['green', 200, 325], ['brown', 200, 250],
     ['blue', 500, 250], ['pink', 700, 250], ['black', 855, 250]
@@ -261,6 +261,13 @@ function applyShot(gameInput, shot) {
   const opponent = 1 - shooter;
   const events = [];
   if (foul) {
+    // Reds potted on a foul stay down in snooker, so keep the rack count in
+    // sync even though the shooter receives no points for them.
+    const redsPottedOnFoul = pottedBalls.filter(ball => ball.color === 'red').length;
+    if (redsPottedOnFoul > 0) {
+      game.redsRemaining = Math.max(0, game.redsRemaining - redsPottedOnFoul);
+      game.on = game.redsRemaining === 0 ? COLOR_ORDER[0] : 'red';
+    }
     game.frameScores[opponent] += penalty;
     game.matchPoints[opponent] = (game.matchPoints[opponent] || 0) + penalty;
     game.lastEvent = `Foul — ${penalty} point${penalty === 1 ? '' : 's'} to ${game.players?.[opponent]?.name || 'opponent'}`;
