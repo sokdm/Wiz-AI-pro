@@ -102,6 +102,24 @@ async function leaveRoom(room, jid) {
   return { left: true, cancelled: room.status === 'cancelled' };
 }
 
+async function stopRoom(room, jid, isGroupAdmin = false) {
+  if (!room || !['waiting', 'playing'].includes(room.status)) {
+    throw createError('There is no running WIZ SNOOKER game to stop.', 409);
+  }
+  const player = await SnookerPlayer.findOne({ identityHash: identityHash(jid) }).select('_id');
+  const isHost = player && String(room.hostPlayerId._id || room.hostPlayerId) === String(player._id);
+  if (!isGroupAdmin && !isHost) throw createError('Only the room host or a WhatsApp group admin can stop this game.', 403);
+
+  room.status = 'cancelled';
+  room.completedAt = new Date();
+  room.set('activeGroupJid', undefined);
+  for (const member of room.players) member.sessionVersion = (member.sessionVersion || 0) + 1;
+  await room.save();
+  await SnookerInvitation.deleteMany({ roomId: room._id, usedAt: null });
+  publishRoom(room._id, 'snooker:room:stopped', { by: cleanDisplayName(isGroupAdmin ? 'a group admin' : player.displayName) });
+  return room;
+}
+
 async function createRoom({ groupJid, botUserId, hostJid, hostName, visibility = 'public', bestOf = 3 }) {
   if (!groupJid?.endsWith('@g.us')) throw new Error('WIZ SNOOKER rooms must be created from a WhatsApp group.');
   if (!['public', 'private'].includes(visibility)) throw new Error('Choose a public or private room.');
@@ -217,6 +235,7 @@ async function verifySession(token) {
   });
   const room = await SnookerRoom.findById(payload.roomId).populate('players.playerId', 'displayName avatar');
   if (!room || room.expiresAt <= new Date()) throw createError('This Snooker room has expired.', 410);
+  if (!['waiting', 'playing', 'completed'].includes(room.status)) throw createError('This Snooker game was stopped or is no longer available.', 410);
   const player = await SnookerPlayer.findById(payload.playerId).select('displayName avatar');
   if (!player) throw createError('Your Snooker profile could not be verified.', 403);
   if (payload.role === 'player') {
@@ -570,7 +589,7 @@ async function sendChat(socket, payload) {
 module.exports = {
   SESSION_COOKIE, normalizeIdentity, generateRoomCode, findActiveRoom, createRoom,
   createPlayerLink, createSpectatorLink, createHostLink, exchangeInvitation, verifySession,
-  getRoomByCode, getPublicState, publicRooms, setRealtimeNamespace, publishRoom, leaveRoom,
+  getRoomByCode, getPublicState, publicRooms, setRealtimeNamespace, publishRoom, leaveRoom, stopRoom,
   setReady, updateSettings, startMatch, takeShot, nextFrame, rematch,
   getProfile, setAvatar, getLeaderboard, getMatchHistory, authorizeSocket, sendChat, announceToGroup
 };

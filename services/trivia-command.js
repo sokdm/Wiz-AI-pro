@@ -47,7 +47,8 @@ function registerTriviaCommand({ registerCommand, getGroupMetadata, isAdmin }) {
           msg,
           args: args.slice(1),
           user,
-          getGroupMetadata
+          getGroupMetadata,
+          isAdmin
         });
       }
       if (action === 'snooker') {

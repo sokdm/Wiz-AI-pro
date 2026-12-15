@@ -22,7 +22,7 @@ async function sendPrivateLink(sock, jid, url, role) {
   }
 }
 
-async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata }) {
+async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata, isAdmin }) {
   const action = String(args[0] || 'create').toLowerCase();
   const remoteJid = msg.key.remoteJid;
   const sender = senderJid(msg);
@@ -36,6 +36,7 @@ async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata })
     '`.game snooker host` — resend your player link.',
     '`.game snooker leave` — leave a waiting room.',
     '`.game snooker leaderboard` — see group results.', '',
+    '`.game snooker stop` - stop the active room (host or group admin).',
     'Both players open their private links, ready up, then either player can start the match and edit lobby settings.'
   ].join('\n');
 
@@ -114,6 +115,16 @@ async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata })
     const result = await engine.leaveRoom(room, sender);
     if (!result.left) return 'ℹ️ You do not have a player seat in this room.';
     return result.cancelled ? `⏹️ WIZ SNOOKER ${room.code} was cancelled by the host.` : '👋 You left the waiting Snooker room.';
+  }
+
+  if (action === 'stop') {
+    const room = await engine.findActiveRoom(remoteJid);
+    if (!room) return 'No running WIZ SNOOKER game exists in this group.';
+    const groupAdmin = typeof isAdmin === 'function'
+      ? Boolean(await isAdmin(sock, remoteJid, participant.id))
+      : false;
+    await engine.stopRoom(room, sender, groupAdmin);
+    return `WIZ SNOOKER ${room.code} has been stopped. The room and player links are closed.`;
   }
 
   if (action === 'leaderboard') {

@@ -9,6 +9,7 @@ WIZ SNOOKER is a separate game package integrated with the existing Express app 
 - `.game snooker join CODE` reserves the second player seat and sends a private one-use link.
 - `.game snooker watch CODE` sends a read-only spectator link for a public room.
 - `.game snooker status`, `.game snooker host`, `.game snooker leave`, `.game snooker leaderboard`, and `.game snooker help` are also available.
+- `.game snooker stop` cancels the active lobby or match and closes its player links. Only the room host or a WhatsApp group admin can stop it.
 - Existing `.game join CODE` and `.game jetfight ...` behavior remains routed to their existing games.
 
 The web client is `/snooker.html`. Invitation tokens are hashed in MongoDB, expire after ten minutes, are one-use, and are exchanged for an HTTP-only same-site session cookie. Public room browsing exposes room codes, display names, avatars, current score, and turn only; it does not expose WhatsApp JIDs or invite tokens.

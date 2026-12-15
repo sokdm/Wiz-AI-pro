@@ -57,7 +57,8 @@
     const message = query.get('invite') === 'invalid'
       ? 'That invitation is invalid, expired or already used. Ask the sender for a fresh link.'
       : query.get('invite') === 'unavailable' ? 'The invitation service is temporarily unavailable. Try the link again.'
-        : roomCode ? 'Open a private player or spectator link from WIZ to enter this room.' : '';
+        : query.get('stopped') === '1' ? 'This Snooker room was stopped by the host or a group admin.'
+          : roomCode ? 'Open a private player or spectator link from WIZ to enter this room.' : '';
     $('directoryMessage').textContent = message;
     await refreshPublicRooms();
   }
@@ -120,6 +121,11 @@
     socket.on('disconnect', () => connection('offline', 'Reconnecting…'));
     socket.on('connect_error', () => connection('offline', 'Reconnect pending'));
     socket.on('snooker:room:update', state => {
+      if (state.status === 'cancelled') {
+        socket.disconnect();
+        history.replaceState(null, '', '/snooker.html?stopped=1');
+        return loadDirectory();
+      }
       const wasPlaying = room?.status === 'playing';
       room = state;
       renderRoom(state);

@@ -29,6 +29,7 @@ test('namespaced Jetfight help is available without changing Trivia command synt
   const snookerHelp = await game({}, context, ['snooker', 'help'], {});
   assert.match(snookerHelp, /\.game snooker join CODE/);
   assert.match(snookerHelp, /\.game snooker watch CODE/);
+  assert.match(snookerHelp, /\.game snooker stop/);
 });
 
 test('Jetfight room actions still require a WhatsApp group', async () => {
