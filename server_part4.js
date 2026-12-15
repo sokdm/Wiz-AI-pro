@@ -350,6 +350,7 @@ const PORT = process.env.PORT || 8090;
 const httpServer = http.createServer(app);
 const realtimeServer = require('./services/trivia-platform').initializeTriviaPlatform(app, httpServer);
 require('./services/jetfight-platform').initializeJetfightPlatform(app, realtimeServer);
+require('./services/snooker-platform').initializeSnookerPlatform(app, realtimeServer);
 
 httpServer.listen(PORT, () => {
   console.log(`

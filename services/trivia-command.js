@@ -1,6 +1,7 @@
 const TriviaPlayer = require('../models/TriviaPlayer');
 const engine = require('./trivia-engine');
 const { handleJetfightCommand } = require('./jetfight-command');
+const { handleSnookerCommand } = require('./snooker-command');
 
 function publicBaseUrl() {
   const configured = process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL;
@@ -49,6 +50,15 @@ function registerTriviaCommand({ registerCommand, getGroupMetadata, isAdmin }) {
           getGroupMetadata
         });
       }
+      if (action === 'snooker') {
+        return handleSnookerCommand({
+          sock,
+          msg,
+          args: args.slice(1),
+          user,
+          getGroupMetadata
+        });
+      }
       const remoteJid = msg.key.remoteJid;
       const hostJid = senderJid(msg);
 
@@ -59,6 +69,7 @@ function registerTriviaCommand({ registerCommand, getGroupMetadata, isAdmin }) {
           '`.game trivia` — create a game in this group.',
           '`.game join CODE` — get your private player dashboard link.',
           '`.game jetfight help` — open Jetfight Arena instructions.',
+          '`.game snooker help` — open WIZ SNOOKER instructions.',
           '`.game host` — resend the current host dashboard link.',
           '`.game status` — check the active game.',
           '`.game leaderboard` — view this group’s all-time standings.',

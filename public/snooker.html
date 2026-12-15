@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07110d">
+  <title>WIZ SNOOKER — WIZ ARCADE</title>
+  <link rel="stylesheet" href="snooker.css">
+  <script src="/vendor/phaser/phaser.min.js" defer></script>
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="snooker.js" defer></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="WIZ ARCADE home"><span class="brand-mark">W</span><span>WIZ <b>ARCADE</b></span></a>
+    <div class="top-actions"><span id="connection" class="connection"><i></i> Checking table</span><button id="soundToggle" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♫</button><button id="fullscreenButton" class="icon-button" aria-label="Fullscreen" title="Fullscreen">⛶</button></div>
+  </header>
+
+  <main class="shell">
+    <section id="directory" class="directory">
+      <div class="hero">
+        <div class="eyebrow">THE WIZ ARCADE CUE CLUB</div>
+        <h1>WIZ <em>SNOOKER</em></h1>
+        <p>Read the table. Find your line. Build a break.</p>
+      </div>
+      <div class="entry-grid">
+        <article class="entry-card invite-card"><span class="card-label">PLAY THROUGH WHATSAPP</span><h2>Your table is one link away.</h2><p>Create a room in your group, then open the private player link WIZ sends you. Public rooms are listed here for discovery.</p><div class="command-list"><code>.game snooker</code><code>.game snooker join CODE</code><code>.game snooker watch CODE</code></div></article>
+        <article class="entry-card profile-card"><div class="card-label">SNOOKER CLUB RULES</div><h2>Two seats. Open gallery.</h2><p>Only the two players can shoot. Spectators see every shot and score in real time.</p><div class="rule-points"><span>15 reds · 6 colours</span><span>Official colour values</span><span>Server-judged turns &amp; fouls</span></div></article>
+      </div>
+      <section class="room-browser"><div class="section-heading"><div><span class="card-label">PUBLIC TABLES</span><h2>Live rooms</h2></div><button id="refreshRooms" class="quiet-button">Refresh</button></div><div id="publicRooms" class="public-rooms"><div class="empty-room">Checking for open tables…</div></div></section>
+      <p id="directoryMessage" class="directory-message" role="status"></p>
+    </section>
+
+    <section id="roomShell" class="room-shell" hidden>
+      <div class="room-heading"><div><div class="eyebrow">WIZ SNOOKER CLUB MATCH</div><h1>THE <em>TABLE</em></h1></div><div class="room-meta"><span id="roomCode" class="room-code">------</span><span id="roleBadge" class="role-badge">PLAYER</span><span id="spectatorCount" class="spectator-count">0 watching</span></div></div>
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section id="lobbyPanel" class="lobby-layout" hidden>
+        <article class="club-panel players-panel"><div class="panel-overline">THE CONTESTANTS</div><h2>Take your seat</h2><div id="lobbyPlayers" class="seats"></div><div id="lobbyControls" class="lobby-controls"><label class="setting-field">Match length<select id="bestOf"><option value="1">Single frame</option><option value="3" selected>Best of 3</option><option value="5">Best of 5</option><option value="7">Best of 7</option></select></label><label class="setting-field">Room access<select id="visibility"><option value="public">Public gallery</option><option value="private">Private room</option></select></label><label class="toggle-field"><input id="spectatorChatSetting" type="checkbox"> Allow spectator chat</label><button id="saveSettings" class="button button-quiet">Save match settings</button></div><div class="lobby-footer"><button id="readyButton" class="button button-green">I’m ready</button><button id="startButton" class="button button-gold" hidden>Start match</button><button id="leaveButton" class="text-button">Leave room</button></div><p id="lobbyHint" class="small-note">Both players need to join and ready up. The host starts the match.</p></article>
+        <aside class="club-panel profile-panel"><div class="panel-overline">PLAYER PROFILE</div><h2 id="profileName">Club record</h2><div id="profileStats" class="profile-stats"><div><b>—</b><span>MATCHES</span></div></div><div class="panel-overline history-heading">RECENT MATCHES</div><div id="matchHistory" class="match-history"></div><div class="values-strip"><span><i class="ball-red"></i>1</span><span><i class="ball-yellow"></i>2</span><span><i class="ball-green"></i>3</span><span><i class="ball-brown"></i>4</span><span><i class="ball-blue"></i>5</span><span><i class="ball-pink"></i>6</span><span><i class="ball-black"></i>7</span></div></aside>
+      </section>
+
+      <section id="gamePanel" class="game-layout" hidden>
+        <div class="table-column">
+          <div id="tableFrame" class="table-frame"><div id="gameCanvas" class="game-canvas" aria-label="Interactive snooker table"></div><div id="portraitNotice" class="portrait-notice" hidden><span>↻</span><b>Rotate for the full table</b><small>The game still works in portrait.</small></div><div id="tableHint" class="table-hint">Drag back from the cue ball to aim and set power</div></div>
+          <div class="shot-controls"><div class="control-block aim-readout"><span class="control-label">SHOT POWER</span><div class="power-track"><div id="powerFill"></div></div><strong id="powerValue">0%</strong></div><label class="control-block power-control"><span class="control-label">POWER</span><input id="powerSlider" type="range" min="8" max="100" value="45" aria-label="Shot power"></label><label id="colorControl" class="control-block color-control" hidden><span class="control-label">NOMINATE A COLOUR</span><select id="nominatedColor"><option value="black">Black · 7</option><option value="pink">Pink · 6</option><option value="blue">Blue · 5</option><option value="brown">Brown · 4</option><option value="green">Green · 3</option><option value="yellow">Yellow · 2</option></select></label><div class="spin-control"><span class="control-label">CUE BALL SPIN</span><div id="spinPad" class="spin-pad" role="slider" aria-label="Cue ball spin" tabindex="0"><i id="spinDot"></i></div><button id="spinReset" class="spin-reset">Reset</button></div><button id="shootButton" class="button button-gold shoot-button" disabled>Strike</button></div>
+        </div>
+        <aside class="game-sidebar">
+          <article class="club-panel scoreboard"><div class="score-heading"><div><span class="panel-overline">LIVE FRAME</span><h2 id="frameLabel">FRAME 1</h2></div><span id="turnPill" class="turn-pill">BREAK OFF</span></div><div id="gamePlayers" class="score-players"></div><div class="score-line"><span>ON</span><b id="onLabel">RED</b><span id="redCount">15 reds</span></div><div class="break-row"><span>Current break</span><strong id="currentBreak">0</strong></div><div id="lastEvent" class="last-event">Both players ready at the table</div><button id="nextFrameButton" class="button button-gold full-button" hidden>Continue to next frame</button><button id="rematchButton" class="button button-green full-button" hidden>Play a rematch</button></article>
+          <article class="club-panel audio-panel"><div class="panel-overline">TABLE AUDIO</div><label>Master volume <input id="masterVolume" type="range" min="0" max="100" value="60"></label><label>Music <input id="musicVolume" type="range" min="0" max="100" value="22"></label><label>Table sounds <input id="effectsVolume" type="range" min="0" max="100" value="65"></label><small>Original synthesized club music and table sounds.</small></article>
+          <article id="chatPanel" class="club-panel chat-panel"><div class="chat-head"><div><span class="panel-overline">CLUBHOUSE</span><h2>Gallery chat</h2></div><span id="chatPermission" class="chat-permission">Players &amp; spectators</span></div><div class="reactions"><button data-reaction="👏" aria-label="Clap">👏</button><button data-reaction="🎱" aria-label="Eight ball">🎱</button><button data-reaction="🔥" aria-label="Fire">🔥</button><button data-reaction="😮" aria-label="Wow">😮</button><button data-reaction="💚" aria-label="Green heart">💚</button><button data-reaction="🎉" aria-label="Celebrate">🎉</button></div><div id="chatMessages" class="chat-messages" aria-live="polite"></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="140" autocomplete="off" placeholder="Say something kind…"><button aria-label="Send chat">Send</button></form></article>
+        </aside>
+      </section>
+
+      <footer class="room-footer"><a href="/snooker.html">WIZ SNOOKER</a><span>2 players · read-only gallery · server judged</span><a href="/">WIZ ARCADE</a></footer>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
