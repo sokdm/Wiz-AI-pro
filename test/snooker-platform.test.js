@@ -7,6 +7,7 @@ const { initializeSnookerPlatform } = require('../services/snooker-platform');
 
 test('WIZ SNOOKER reuses the existing Socket.IO server and protects its invitation API', async () => {
   const app = express();
+  app.use(express.json());
   const server = http.createServer(app);
   const io = initializeTriviaPlatform(app, server);
   const namespace = initializeSnookerPlatform(app, io);
@@ -32,6 +33,19 @@ test('WIZ SNOOKER reuses the existing Socket.IO server and protects its invitati
       headers: { Origin: baseUrl }
     });
     assert.equal(missingSession.status, 401);
+
+    const legacyToken = 'a'.repeat(64);
+    const legacyInvite = await fetch(`${baseUrl}/api/snooker/invitation?token=${legacyToken}`, { redirect: 'manual' });
+    assert.equal(legacyInvite.status, 303);
+    assert.equal(legacyInvite.headers.get('location'), `/snooker.html?token=${legacyToken}`);
+
+    const invalidInvite = await fetch(`${baseUrl}/api/snooker/session`, {
+      method: 'POST',
+      headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'bad-token' })
+    });
+    assert.equal(invalidInvite.status, 400);
+    assert.match((await invalidInvite.json()).error, /invitation link is invalid/i);
   } finally {
     await new Promise(resolve => io.close(resolve));
     if (oldPublic === undefined) delete process.env.PUBLIC_APP_URL; else process.env.PUBLIC_APP_URL = oldPublic;

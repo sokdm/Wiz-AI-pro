@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#07110d">
   <title>WIZ SNOOKER — WIZ ARCADE</title>
   <link rel="stylesheet" href="snooker.css">
@@ -30,6 +31,13 @@
       </div>
       <section class="room-browser"><div class="section-heading"><div><span class="card-label">PUBLIC TABLES</span><h2>Live rooms</h2></div><button id="refreshRooms" class="quiet-button">Refresh</button></div><div id="publicRooms" class="public-rooms"><div class="empty-room">Checking for open tables…</div></div></section>
       <p id="directoryMessage" class="directory-message" role="status"></p>
+    </section>
+
+    <section id="joiningScreen" class="joining-screen" role="status" aria-live="polite" hidden>
+      <span class="eyebrow">SECURE ROOM INVITATION</span>
+      <h1 id="joinTitle">Opening invitation…</h1>
+      <p id="joinMessage">Validating your private link with WIZ SNOOKER.</p>
+      <span class="joining-spinner" aria-hidden="true"></span>
     </section>
 
     <section id="roomShell" class="room-shell" hidden>

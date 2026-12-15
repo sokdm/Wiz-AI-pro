@@ -127,7 +127,12 @@ function initializeSnookerPlatform(app, io) {
       }
       const sockets = await namespace.in(String(room._id)).fetchSockets();
       const count = sockets.filter(entry => entry.data.role === 'spectator').length;
-      socket.emit('snooker:room:update', engine.getPublicState(room, socket.data.playerId, socket.data.role, count));
+      const state = engine.getPublicState(room, socket.data.playerId, socket.data.role, count);
+      socket.emit('snooker:room:update', state);
+      socket.emit('snooker:room:joined', {
+        code: room.code, role: socket.data.role, playerCount: room.players.length,
+        hostName: state.hostName
+      });
       socket.to(String(room._id)).emit('snooker:spectators:update', { count });
 
       socket.on('snooker:player:ready', async (payload, ack) => {
@@ -194,15 +199,23 @@ function initializeSnookerPlatform(app, io) {
     if (!sameOriginRequest(req)) return res.redirect(303, '/snooker.html?invite=invalid');
     res.set('Cache-Control', 'no-store');
     res.set('Referrer-Policy', 'no-referrer');
-    try {
-      const exchanged = await engine.exchangeInvitation(req.query.token);
-      sendCookie(res, exchanged.sessionToken);
-      return res.redirect(303, `/snooker.html?room=${encodeURIComponent(exchanged.room.code)}`);
-    } catch (error) {
-      return res.redirect(303, error.statusCode && error.statusCode < 500
-        ? '/snooker.html?invite=invalid' : '/snooker.html?invite=unavailable');
+    const token = req.query.token;
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
+      return res.redirect(303, '/snooker.html?invite=invalid');
     }
+    // Keep old WhatsApp links working, but let the page exchange the token
+    // explicitly so invitation handling and errors are visible to the user.
+    return res.redirect(303, `/snooker.html?token=${encodeURIComponent(token)}`);
   });
+
+  app.post('/api/snooker/session', requestRateLimit(60), asyncRoute(async (req, res) => {
+    if (!sameOriginRequest(req)) return res.status(403).json({ error: 'Cross-origin Snooker requests are not allowed.' });
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    const exchanged = await engine.exchangeInvitation(req.body?.token);
+    sendCookie(res, exchanged.sessionToken);
+    return res.json({ room: engine.getPublicState(exchanged.room, exchanged.playerId, exchanged.role) });
+  }));
 
   app.get('/api/snooker/public', requestRateLimit(60), asyncRoute(async (_req, res) => {
     res.set('Cache-Control', 'no-store');

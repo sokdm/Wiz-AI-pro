@@ -31,7 +31,11 @@
       ...options
     }).then(async response => {
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+      if (!response.ok) {
+        const error = new Error(result.error || `Request failed (${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
       return result;
     });
   }
@@ -96,18 +100,50 @@
   }
 
   async function enterRoom() {
-    if (!roomCode) return loadDirectory();
-    try {
-      const result = await api(`/api/snooker/rooms/${encodeURIComponent(roomCode)}`);
+    const invitationToken = query.get('token');
+    if (invitationToken) {
       $('directory').hidden = true;
+      $('joiningScreen').hidden = false;
+      $('joinTitle').textContent = 'Opening invitation…';
+      $('joinMessage').textContent = 'Validating your private link with WIZ SNOOKER.';
+    }
+    try {
+      if (invitationToken) $('joinMessage').textContent = 'Validating invitation and confirming your player seat…';
+      const result = invitationToken
+        ? await api('/api/snooker/session', {
+          method: 'POST',
+          body: JSON.stringify({ token: invitationToken })
+        })
+        : roomCode
+          ? await api(`/api/snooker/rooms/${encodeURIComponent(roomCode)}`)
+          : null;
+      if (!result) return loadDirectory();
+      if (invitationToken) {
+        $('joinTitle').textContent = 'Joining Snooker room…';
+        $('joinMessage').textContent = `WIZ confirmed your seat in room ${result.room.code}. Loading the lobby…`;
+      }
+      $('directory').hidden = true;
+      $('joiningScreen').hidden = true;
       $('roomShell').hidden = false;
       room = result.room;
+      history.replaceState(null, '', `/snooker.html?room=${encodeURIComponent(room.code)}`);
       renderRoom(room);
       connectSocket();
       loadProfile().catch(() => {});
     } catch (error) {
+      if (invitationToken) {
+        const category = error.status === 410 ? 'expired'
+          : error.status === 404 ? 'invalid'
+            : error.status === 409 ? 'used' : error.status == null || error.status >= 500 ? 'unavailable' : 'invalid';
+        history.replaceState(null, '', `/snooker.html?invite=${category}`);
+        $('joiningScreen').hidden = true;
+      }
       await loadDirectory();
-      $('directoryMessage').textContent = error.message;
+      $('directoryMessage').textContent = error.status === 410 ? 'This invitation expired or the room is no longer available. Ask for a fresh link.'
+        : error.status === 409 ? 'This invitation was already used. Run the join command again to get a fresh link.'
+          : error.status === 404 || error.status === 400 ? 'This invitation link is invalid. Run the join command again to get a fresh link.'
+            : error.status == null || error.status >= 500 ? 'WIZ could not validate the invitation right now. Check your connection and try again shortly.'
+              : error.message;
     }
   }
 
@@ -119,7 +155,13 @@
     socket = window.io('/snooker', { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelayMax: 5000 });
     socket.on('connect', () => connection('online', 'Live table'));
     socket.on('disconnect', () => connection('offline', 'Reconnecting…'));
-    socket.on('connect_error', () => connection('offline', 'Reconnect pending'));
+    socket.on('connect_error', () => {
+      connection('offline', 'Reconnect pending');
+      if (room) {
+        $('notice').textContent = 'Room loaded, but the live connection failed. Check your connection and reload to reconnect.';
+        $('notice').hidden = false;
+      }
+    });
     socket.on('snooker:room:update', state => {
       if (state.status === 'cancelled') {
         socket.disconnect();
@@ -130,6 +172,13 @@
       room = state;
       renderRoom(state);
       if (!wasPlaying && state.status === 'playing') beginTableExperience();
+    });
+    socket.on('snooker:room:joined', details => {
+      const notice = $('notice');
+      notice.textContent = details.role === 'player'
+        ? `Successfully joined room ${details.code}. ${details.playerCount}/2 players seated. Host: ${details.hostName}.`
+        : `Connected to room ${details.code} as a spectator. Host: ${details.hostName}.`;
+      notice.hidden = false;
     });
     socket.on('snooker:match:start', payload => {
       beginTableExperience();
@@ -747,5 +796,5 @@
   bindUI();
   initAudio();
   updatePower();
-  if (roomCode) enterRoom(); else loadDirectory();
+  if (roomCode || query.get('token')) enterRoom(); else loadDirectory();
 })();

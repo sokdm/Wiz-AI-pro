@@ -68,7 +68,7 @@ async function issueInvitation(room, playerId, role) {
     role,
     expiresAt: new Date(Date.now() + INVITATION_LIFETIME_MS)
   });
-  return `${baseUrl()}/api/snooker/invitation?token=${rawToken}`;
+  return `${baseUrl()}/snooker.html?token=${rawToken}`;
 }
 
 async function getRoomByCode(code) {
@@ -174,6 +174,7 @@ async function createPlayerLink(groupJid, code, jid, displayName) {
     throw createError('This WIZ SNOOKER room already has two players.', 409);
   }
   const refreshed = await SnookerRoom.findById(room._id);
+  publishRoom(refreshed._id);
   return { room: refreshed, playerUrl: await issueInvitation(refreshed, player._id, 'player') };
 }
 
@@ -198,33 +199,42 @@ async function createHostLink(code, jid) {
 }
 
 async function exchangeInvitation(rawToken) {
-  if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/i.test(rawToken)) throw createError('This Snooker link is invalid or expired.', 401);
+  if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/i.test(rawToken)) throw createError('This invitation link is invalid.', 400);
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  const invitation = await SnookerInvitation.findOneAndUpdate(
-    { tokenHash, usedAt: null, expiresAt: { $gt: new Date() } },
-    { $set: { usedAt: new Date() } }, { new: true }
-  );
-  if (!invitation) throw createError('This Snooker link is invalid, expired or already used. Request a fresh link in WhatsApp.', 401);
+  const invitation = await SnookerInvitation.findOne({ tokenHash });
+  if (!invitation) throw createError('This invitation link is invalid.', 404);
+  if (invitation.usedAt) throw createError('This invitation link has already been used. Request a fresh link in WhatsApp.', 409);
+  if (invitation.expiresAt <= new Date()) throw createError('This invitation link has expired. Request a fresh link in WhatsApp.', 410);
   const room = await SnookerRoom.findById(invitation.roomId);
   if (!room || room.expiresAt <= new Date() || !['waiting', 'playing', 'completed'].includes(room.status)) {
-    throw createError('This Snooker room is no longer available.', 410);
+    throw createError('This Snooker room is unavailable.', 410);
   }
+  await room.populate('players.playerId', 'displayName avatar');
   const player = await SnookerPlayer.findById(invitation.playerId);
   if (!player) throw createError('Your Snooker profile could not be verified.', 403);
-  let sessionVersion = 0;
+  let member = null;
   if (invitation.role === 'player') {
-    const member = room.players.find(entry => String(entry.playerId) === String(player._id));
+    member = room.players.find(entry => String(entry.playerId) === String(player._id));
     if (!member) throw createError('Your seat in this match could not be verified.', 403);
-    member.joinedAt ||= new Date();
-    await room.save();
-    sessionVersion = member.sessionVersion;
   }
   const sessionToken = jwt.sign({
-    roomId: String(room._id), playerId: String(player._id), role: invitation.role, sessionVersion
+    roomId: String(room._id), playerId: String(player._id), role: invitation.role,
+    sessionVersion: member?.sessionVersion || 0
   }, requireSecret(), {
     expiresIn: SESSION_LIFETIME_SECONDS,
     issuer: 'wiz-ai-pro-snooker', audience: 'wiz-ai-pro-snooker-client'
   });
+  const claimedAt = new Date();
+  if (member) {
+    member.joinedAt ||= claimedAt;
+    await room.save();
+  }
+  const claimed = await SnookerInvitation.findOneAndUpdate(
+    { _id: invitation._id, usedAt: null, expiresAt: { $gt: claimedAt } },
+    { $set: { usedAt: claimedAt } }, { new: true }
+  );
+  if (!claimed) throw createError('This invitation link has expired or was already used. Request a fresh link in WhatsApp.', 409);
+  if (member) publishRoom(room._id);
   return { room, player, role: invitation.role, sessionToken };
 }
 
@@ -288,9 +298,11 @@ function getPublicState(room, identity = null, role = 'spectator', spectatorCoun
       breaks: [...(room.game?.players?.[index]?.breaks || member.breaks || [])]
     };
   });
+  const hostIndex = room.players.findIndex(member => String(member.playerId?._id || member.playerId) === String(room.hostPlayerId?._id || room.hostPlayerId));
   return {
     code: room.code, status: room.status, visibility: room.visibility,
     bestOf: room.bestOf, spectatorChat: room.spectatorChat,
+    hostName: hostIndex >= 0 ? players[hostIndex].name : 'Host',
     players, role, spectatorCount,
     isHost: role === 'player' && players.some((player, index) => player.isYou && String(room.players[index].playerId._id || room.players[index].playerId) === String(room.hostPlayerId)),
     game: safeGame(room.game),

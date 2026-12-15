@@ -15,3 +15,8 @@ body{background:radial-gradient(ellipse at 50% -30%,rgba(84,240,208,.09),transpa
 .button-gold{background:linear-gradient(180deg,#8cf7e2,#45cdb7);color:#071b1b}
 .power-control input,.audio-panel input,.toggle-field input{accent-color:#54f0d0}
 .turn-pill,.score-player.active{border-color:rgba(84,240,208,.42)}
+.joining-screen{max-width:680px;margin:12vh auto;padding:42px 30px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,rgba(18,27,44,.96),rgba(13,20,34,.97));text-align:center;box-shadow:0 24px 80px #0006}
+.joining-screen h1{margin:15px 0 9px;font:500 clamp(28px,6vw,42px) Georgia,serif;color:var(--text)}
+.joining-screen p{color:var(--muted);font-size:14px;line-height:1.6}
+.joining-spinner{display:block;width:28px;height:28px;margin:24px auto 0;border:3px solid rgba(84,240,208,.2);border-top-color:var(--gold);border-radius:50%;animation:snooker-spin .8s linear infinite}
+@keyframes snooker-spin{to{transform:rotate(360deg)}}
