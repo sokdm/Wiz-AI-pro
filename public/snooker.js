@@ -58,7 +58,7 @@
       ? 'That invitation is invalid, expired or already used. Ask the sender for a fresh link.'
       : query.get('invite') === 'unavailable' ? 'The invitation service is temporarily unavailable. Try the link again.'
         : query.get('stopped') === '1' ? 'This Snooker room was stopped by the host or a group admin.'
-          : roomCode ? 'Open a private player or spectator link from WIZ to enter this room.' : '';
+          : roomCode ? `Room ${roomCode} is listed below. In its WhatsApp group, run .game snooker join ${roomCode} to play or .game snooker watch ${roomCode} to watch, then open the private link WIZ sends you.` : '';
     $('directoryMessage').textContent = message;
     await refreshPublicRooms();
   }
@@ -86,7 +86,7 @@
         const players = document.createElement('p');
         players.textContent = item.players.map(entry => entry.name).join('  ·  ') || 'Seats open';
         const help = document.createElement('small');
-        help.textContent = 'Use .game snooker watch ' + item.code + ' in the group to get a spectator link.';
+        help.textContent = `Play: .game snooker join ${item.code}  ·  Watch: .game snooker watch ${item.code}. Run the command in this room’s WhatsApp group; WIZ will DM your private link.`;
         card.append(top, players, help);
         list.append(card);
       }

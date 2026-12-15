@@ -62,7 +62,6 @@ async function handleSnookerCommand({ sock, msg, args, user, getGroupMetadata, i
         text: [
           '🎱 *WIZ SNOOKER*', '', 'A table is open!',
           `Room code: *${room.code}*`, `Match: best of ${bestOf} · ${visibility}`,
-          `Lobby: ${publicBaseUrl()}/snooker.html?room=${encodeURIComponent(room.code)}`,
           `Join as player: *.game snooker join ${room.code}*`,
           visibility === 'public' ? `Watch: *.game snooker watch ${room.code}*` : 'Private room — share the code with invited group members.',
           'Open the private player link WIZ sent you.'
