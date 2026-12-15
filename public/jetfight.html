@@ -9,6 +9,7 @@
   <script src="/vendor/phaser/phaser.min.js" defer></script>
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="jetfight-map.js" defer></script>
+  <script src="jetfight-audio.js" defer></script>
   <script src="jetfight-game.js" defer></script>
   <script src="jetfight.js" defer></script>
 </head>
@@ -73,16 +74,16 @@
           <p class="panel-copy">Your choice is saved to this lobby and shared with the flight crew.</p>
           <div id="characters" class="character-grid">
             <button type="button" class="character-card" data-character="Nova" aria-pressed="false">
-              <span class="character-art nova" aria-hidden="true"><span>✦</span></span><strong>Nova</strong><small>Starlight pilot</small>
+              <span class="character-art nova" aria-hidden="true"><svg viewBox="0 0 64 72"><path class="art-pack" d="M12 35h9v23h-9zM43 35h9v23h-9z"/><path class="art-suit" d="M17 33q15-9 30 0l6 22-8 9H19l-8-9z"/><path class="art-trim" d="m22 38 10-5 10 5-2 17H24z"/><path class="art-helmet" d="M15 25q0-16 17-18 17 2 17 18l-5 12H20z"/><path class="art-glass" d="M20 24q12-8 24 0l-2 8H22z"/><path class="art-mark" d="m32 39 2.4 5 5.6.8-4 3.9.9 5.6-4.9-2.7-4.9 2.7.9-5.6-4-3.9 5.6-.8z"/><path class="art-light" d="M24 59h6v3h-6zm11 0h6v3h-6z"/></svg></span><strong>Nova</strong><small>Starlight pilot</small>
             </button>
             <button type="button" class="character-card" data-character="Bolt" aria-pressed="false">
-              <span class="character-art bolt" aria-hidden="true"><span>ϟ</span></span><strong>Bolt</strong><small>Voltage ace</small>
+              <span class="character-art bolt" aria-hidden="true"><svg viewBox="0 0 64 72"><path class="art-pack" d="M9 34h11v24H9zm35 0h11v24H44z"/><path class="art-suit" d="m17 34 8-7h14l8 7 4 22-9 9H22l-9-9z"/><path class="art-trim" d="m22 37 10-5 10 5-4 10H26z"/><path class="art-helmet" d="m12 24 5-15 9 8q6-5 12 0l10-8 4 15-5 12H17z"/><path class="art-glass" d="m19 21 13-5 13 5-3 9H22z"/><path class="art-mark" d="m34 34-8 12h6l-2 9 9-13h-6l3-8z"/><path class="art-light" d="m18 13 5 5-8 2zm27 0-5 5 8 2z"/></svg></span><strong>Bolt</strong><small>Voltage ace</small>
             </button>
             <button type="button" class="character-card" data-character="Aero" aria-pressed="false">
-              <span class="character-art aero" aria-hidden="true"><span>➤</span></span><strong>Aero</strong><small>Cloud runner</small>
+              <span class="character-art aero" aria-hidden="true"><svg viewBox="0 0 64 72"><path class="art-pack" d="M13 34h9v23h-9zm30 0h9v23h-9z"/><path class="art-suit" d="m19 34 8-7h10l8 7 6 22-9 9H22l-9-9z"/><path class="art-trim" d="m23 39 9-6 9 6-4 15h-9z"/><path class="art-helmet" d="M16 24q2-16 16-17 14 1 16 17l-5 11H21z"/><path class="art-wing" d="M18 22 5 12l5 18 10 3zm28 0 13-10-5 18-10 3z"/><path class="art-glass" d="M21 22q11-7 22 0l-2 8H23z"/><path class="art-mark" d="m24 40 8-5 8 5-8 4z"/><path class="art-light" d="M22 58h7v3h-7zm13 0h7v3h-7z"/></svg></span><strong>Aero</strong><small>Cloud runner</small>
             </button>
             <button type="button" class="character-card" data-character="Pixel" aria-pressed="false">
-              <span class="character-art pixel" aria-hidden="true"><span>▦</span></span><strong>Pixel</strong><small>Arcade rebel</small>
+              <span class="character-art pixel" aria-hidden="true"><svg viewBox="0 0 64 72"><path class="art-pack" d="M9 34h10v24H9zm36 0h10v24H45z"/><path class="art-suit" d="M17 34h30l5 22-9 9H21l-9-9z"/><path class="art-trim" d="M23 37h18v16H23z"/><path class="art-helmet" d="M15 14h34v23H15z"/><path class="art-glass" d="M20 19h24v13H20z"/><path class="art-mark" d="M24 22h5v5h-5zm11 0h5v5h-5zm-7 16h8v4h-8zm-3 18h6v4h-6zm11 0h6v4h-6z"/><path class="art-light" d="M29 14V7h6v7M31 4h3v3h-3z"/></svg></span><strong>Pixel</strong><small>Arcade rebel</small>
             </button>
           </div>
           <label class="cosmetic-picker" for="cosmeticSelect">Pilot cosmetic
@@ -176,13 +177,18 @@
           <div class="game-settings-heading"><strong>Game settings</strong><button id="gameSettingsClose" type="button" aria-label="Close settings">×</button></div>
           <label for="graphicsQuality">Graphics quality</label>
           <select id="graphicsQuality"><option value="balanced">Balanced</option><option value="lite">Lite</option></select>
+          <label class="sound-volume-label" for="sfxVolume">Sound effects volume <span id="sfxVolumeValue">48%</span></label>
+          <input id="sfxVolume" type="range" min="0" max="1" step="0.04" value="0.48">
+          <button id="soundToggle" class="sound-toggle" type="button" aria-pressed="false">Mute sound effects</button>
           <p>Settings affect local visual effects only. The shared match continues while this panel is open.</p>
           <div class="settings-controls"><kbd>A</kbd>/<kbd>D</kbd> or arrows move · <kbd>Space</kbd> jump · <kbd>W</kbd>/<kbd>↑</kbd> fly · <kbd>Shift</kbd> boost · <kbd>J</kbd>/<kbd>Z</kbd> tag</div>
         </div>
         <div id="touchControls" class="touch-controls" aria-label="Touch controls">
-          <div class="touch-direction-group">
-            <button type="button" data-control="left" aria-label="Move left">◀</button>
-            <button type="button" data-control="right" aria-label="Move right">▶</button>
+          <div class="touch-movement-group">
+            <div id="moveJoystick" class="move-joystick" role="application" aria-label="Virtual movement joystick">
+              <span class="joystick-base"><span id="joystickKnob" class="joystick-knob"></span></span>
+              <small>MOVE</small>
+            </div>
             <button type="button" data-control="jump" aria-label="Jump">JUMP</button>
           </div>
           <div class="touch-action-group">

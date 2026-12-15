@@ -1,5 +1,6 @@
 (() => {
   const MAP = window.JETFIGHT_MAP || { world: { width: 2400, height: 900 }, platforms: [], rechargeStations: [] };
+  const audio = window.JetfightAudio;
   const INPUT_CODES = new Set([
     'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', 'ShiftLeft', 'ShiftRight',
     'KeyA', 'KeyD', 'KeyW', 'KeyJ', 'KeyZ'
@@ -12,6 +13,7 @@
   };
   const input = { left: false, right: false, thrust: false, jump: false, tag: false, boost: false };
   const activePointers = new Map();
+  const joystick = { pointerId: null, x: 0, y: 0 };
   let game = null;
   let scene = null;
   let socket = null;
@@ -25,6 +27,9 @@
   let lastHudKey = '';
   let lastNoticeTimer = null;
   let preventKeysHandler = null;
+  let touchControlsBound = false;
+  let lastAudiblePhase = null;
+  let lastCountdown = null;
 
   class HangarScene extends Phaser.Scene {
     constructor() {
@@ -64,57 +69,168 @@
     }
 
     drawHangar() {
-      const art = this.add.graphics().setDepth(-20);
-      art.fillStyle(0x0b1325, 1).fillRect(0, 0, MAP.world.width, MAP.world.height);
-      for (let band = 0; band < 18; band++) {
-        const shade = band % 2 ? 0x12223a : 0x0f1b30;
-        art.fillStyle(shade, 0.25).fillRect(0, band * 52, MAP.world.width, 52);
-      }
-      art.lineStyle(1, 0x58a7d8, 0.075);
-      for (let x = 0; x <= MAP.world.width; x += 80) art.lineBetween(x, 0, x, MAP.world.height);
-      for (let y = 0; y <= MAP.world.height; y += 80) art.lineBetween(0, y, MAP.world.width, y);
-
-      for (let index = 0; index < 70; index++) {
-        const x = (index * 317 + 73) % MAP.world.width;
-        const y = (index * 191 + 39) % 540;
-        const radius = index % 5 === 0 ? 2 : 1;
-        art.fillStyle(index % 3 ? 0x8beeff : 0xffdc8c, index % 4 === 0 ? 0.65 : 0.3)
-          .fillCircle(x, y, radius);
+      const { width, height } = MAP.world;
+      const sky = this.add.graphics().setDepth(-40).setScrollFactor(0);
+      sky.fillGradientStyle(0x14264a, 0x14264a, 0x080d19, 0x080d19, 1);
+      sky.fillRect(0, 0, width, height);
+      sky.fillStyle(0x274876, 0.12).fillCircle(width * 0.5, 315, 510);
+      sky.fillStyle(0x391b69, 0.08).fillCircle(width * 0.79, 270, 420);
+      for (let x = 0; x < width; x += 96) {
+        sky.lineStyle(1, 0x71a4d5, 0.035).lineBetween(x, 0, x, height);
       }
 
-      for (let index = 0; index < 7; index++) {
-        const x = 150 + index * 350;
-        const height = 190 + (index % 3) * 55;
-        art.fillStyle(0x14233b, 0.8).fillRect(x, 660 - height, 130, height);
-        art.fillStyle(0x1d3853, 0.85).fillRect(x + 12, 674 - height, 106, height - 14);
-        art.fillStyle(index % 2 ? 0x5adfd0 : 0x67a8ff, 0.4).fillRect(x + 16, 660 - height, 4, height);
-        art.fillStyle(0x9aefff, 0.5).fillRect(x + 25, 690 - height, 24, 3);
-        art.fillStyle(0xffbf67, 0.4).fillRect(x + 60, 690 - height, 38, 3);
+      const farHangar = this.add.graphics().setDepth(-32).setScrollFactor(0.14, 0.2);
+      for (let index = 0; index < 11; index++) {
+        const x = index * 250 - 35;
+        const towerHeight = 210 + (index % 4) * 52;
+        farHangar.fillStyle(index % 2 ? 0x1b2b4a : 0x202c50, 0.55)
+          .fillRect(x, 680 - towerHeight, 184, towerHeight);
+        farHangar.fillStyle(0x263e65, 0.38).fillRect(x + 16, 690 - towerHeight, 152, towerHeight - 22);
+        farHangar.lineStyle(2, 0x5c83b6, 0.22).strokeRect(x + 9, 690 - towerHeight, 166, towerHeight - 8);
+        for (let windowY = 720 - towerHeight; windowY < 630; windowY += 34) {
+          farHangar.fillStyle(index % 3 ? 0x63c7e4 : 0xa579ff, 0.15)
+            .fillRect(x + 26, windowY, 20, 3);
+          farHangar.fillRect(x + 62, windowY, 32, 3);
+          farHangar.fillRect(x + 112, windowY, 38, 3);
+        }
+      }
+      farHangar.lineStyle(2, 0x6e9ac5, 0.16);
+      for (let x = 0; x <= width; x += 240) {
+        farHangar.lineBetween(x, 0, x + 120, 310);
+        farHangar.lineBetween(x + 120, 310, x + 240, 0);
+      }
+
+      const midHangar = this.add.graphics().setDepth(-24).setScrollFactor(0.42, 0.52);
+      for (let index = 0; index < 9; index++) {
+        const x = 70 + index * 285;
+        const top = 140 + (index % 3) * 34;
+        midHangar.fillStyle(0x0b1425, 0.8).fillRect(x, top, 132, 610 - top);
+        midHangar.fillStyle(0x1a3150, 0.66).fillRect(x + 13, top + 14, 106, 580 - top);
+        midHangar.fillStyle(0x7d56d8, 0.2).fillRect(x + 19, top + 24, 4, 510 - top);
+        midHangar.fillStyle(0x44e5dc, 0.34).fillRect(x + 108, top + 24, 3, 510 - top);
+        for (let boltY = top + 48; boltY < 570; boltY += 70) {
+          midHangar.fillStyle(0x8ad8ec, 0.34).fillCircle(x + 66, boltY, 2);
+        }
+      }
+      midHangar.lineStyle(6, 0x172944, 0.58);
+      for (let x = 0; x <= width; x += 480) {
+        midHangar.lineBetween(x, 0, x + 135, 120);
+        midHangar.lineBetween(x + 135, 120, x + 270, 0);
+      }
+
+      const foreground = this.add.graphics().setDepth(-16).setScrollFactor(0.78, 0.8);
+      for (let index = 0; index < 8; index++) {
+        const x = 90 + index * 345;
+        const top = 235 + (index % 3) * 58;
+        foreground.fillStyle(0x09111f, 0.68).fillRect(x, top, 24, 500 - top);
+        foreground.fillStyle(0x284568, 0.58).fillRect(x + 25, top + 14, 6, 490 - top);
+        foreground.fillStyle(0x61dff0, 0.36).fillRect(x + 32, top + 24, 2, 450 - top);
+        foreground.lineStyle(3, 0x344c6c, 0.45).lineBetween(x - 24, top + 14, x + 56, top + 14);
+      }
+
+      for (let index = 0; index < 46; index++) {
+        const x = (index * 317 + 73) % width;
+        const y = (index * 191 + 39) % 620;
+        const color = index % 4 === 0 ? 0xc19aff : index % 3 ? 0x8beeff : 0xffdc8c;
+        const star = this.add.circle(x, y, index % 7 === 0 ? 2 : 1.2, color, 0.42)
+          .setDepth(-30)
+          .setScrollFactor(0.22, 0.28);
+        this.tweens.add({
+          targets: star,
+          alpha: { from: 0.18, to: 0.78 },
+          scale: { from: 0.75, to: 1.45 },
+          duration: 900 + (index % 6) * 260,
+          delay: (index % 9) * 110,
+          repeat: -1,
+          yoyo: true
+        });
+      }
+
+      const structure = this.add.graphics().setDepth(-8);
+      structure.fillStyle(0x0b1423, 0.78).fillRect(0, 0, width, 25);
+      structure.fillStyle(0x14243a, 0.9).fillRect(0, 28, width, 8);
+      structure.lineStyle(2, 0x477596, 0.32);
+      for (let x = 28; x < width; x += 145) {
+        structure.lineBetween(x, 0, x + 52, 33);
+        structure.lineBetween(x + 52, 33, x + 104, 0);
+        structure.fillStyle(0x3c617f, 0.55).fillRect(x + 49, 24, 6, 10);
+      }
+      for (let x = 95; x < width; x += 390) {
+        const lamp = this.add.ellipse(x, 45, 54, 7, x % 2 ? 0x53e8df : 0xa579ff, 0.65)
+          .setDepth(-7);
+        this.add.ellipse(x, 45, 84, 18, 0x67c7ff, 0.08).setDepth(-8);
+        this.tweens.add({
+          targets: lamp,
+          alpha: { from: 0.3, to: 0.95 },
+          duration: 900 + (x % 5) * 170,
+          repeat: -1,
+          yoyo: true
+        });
       }
 
       for (const platform of MAP.platforms) {
-        art.fillStyle(0x070b14, 0.55).fillRoundedRect(platform.x - 7, platform.y + 10, platform.width + 14, platform.height + 8, 8);
-        art.fillStyle(platform.kind === 'floor' ? 0x172b42 : 0x20344c, 1)
-          .fillRoundedRect(platform.x, platform.y, platform.width, platform.height, 7);
-        art.fillStyle(0x5debd7, 0.92).fillRoundedRect(platform.x + 7, platform.y + 3, platform.width - 14, 4, 2);
-        art.fillStyle(0x82a8c8, 0.2).fillRect(platform.x + 12, platform.y + 12, platform.width - 24, 2);
-        for (let bolt = platform.x + 18; bolt < platform.x + platform.width - 10; bolt += 82) {
-          art.fillStyle(0xa6c8df, 0.42).fillCircle(bolt, platform.y + platform.height / 2, 2);
+        const floor = platform.kind === 'floor';
+        structure.fillStyle(0x050a13, 0.72)
+          .fillRoundedRect(platform.x - 9, platform.y + 12, platform.width + 18, platform.height + 12, 10);
+        structure.fillStyle(floor ? 0x101e32 : 0x182b43, 1)
+          .fillRoundedRect(platform.x, platform.y, platform.width, platform.height, 8);
+        structure.fillStyle(0x294969, 0.82)
+          .fillRoundedRect(platform.x + 4, platform.y + 7, platform.width - 8, Math.max(8, platform.height - 9), 5);
+        structure.fillStyle(0x75f5e1, 0.94)
+          .fillRoundedRect(platform.x + 9, platform.y + 2, platform.width - 18, 4, 2);
+        structure.fillStyle(0xd2fff8, 0.68)
+          .fillRoundedRect(platform.x + 14, platform.y + 2, Math.min(42, platform.width - 24), 2, 1);
+        structure.lineStyle(1, 0x88b6d6, 0.24)
+          .lineBetween(platform.x + 14, platform.y + platform.height - 4, platform.x + platform.width - 14, platform.y + platform.height - 4);
+        for (let bolt = platform.x + 22; bolt < platform.x + platform.width - 12; bolt += 74) {
+          structure.fillStyle(0x9fc8dd, 0.62).fillCircle(bolt, platform.y + platform.height - 7, 2);
+          structure.fillStyle(0x06121c, 0.8).fillCircle(bolt, platform.y + platform.height - 7, 0.8);
+        }
+        for (let seam = platform.x + 55; seam < platform.x + platform.width - 30; seam += 170) {
+          structure.fillStyle(0x07121f, 0.6).fillRect(seam, platform.y + 10, 2, platform.height - 14);
         }
       }
 
       for (const station of MAP.rechargeStations) {
-        art.lineStyle(3, 0x75fff0, 0.25).strokeCircle(station.x, station.y, station.radius + 13);
-        art.lineStyle(2, 0x72fbea, 0.8).strokeCircle(station.x, station.y, station.radius);
-        art.fillStyle(0x38e5d0, 0.12).fillCircle(station.x, station.y, station.radius - 6);
-        art.fillStyle(0xaffff2, 0.75).fillCircle(station.x, station.y, 6);
-        art.lineStyle(2, 0xaffff2, 0.75).lineBetween(station.x - 23, station.y, station.x + 23, station.y);
-        art.lineStyle(2, 0xaffff2, 0.75).lineBetween(station.x, station.y - 23, station.x, station.y + 23);
+        const halo = this.add.circle(station.x, station.y, station.radius + 18, 0x63f6e8, 0.035).setDepth(-5);
+        const ring = this.add.circle(station.x, station.y, station.radius, 0x5df6e4, 0)
+          .setStrokeStyle(2, 0x8fffee, 0.78)
+          .setDepth(-4);
+        const core = this.add.circle(station.x, station.y, 9, 0x93fff2, 0.82).setDepth(-3);
+        this.add.circle(station.x, station.y, station.radius - 12, 0x34e6d3, 0.06)
+          .setStrokeStyle(1, 0x64ffec, 0.3)
+          .setDepth(-4);
+        this.tweens.add({
+          targets: ring,
+          scale: { from: 0.86, to: 1.12 },
+          alpha: { from: 0.38, to: 0.9 },
+          duration: 1700,
+          repeat: -1,
+          yoyo: true
+        });
+        this.tweens.add({
+          targets: [halo, core],
+          alpha: { from: 0.22, to: 0.72 },
+          scale: { from: 0.94, to: 1.08 },
+          duration: 980,
+          repeat: -1,
+          yoyo: true
+        });
+        const stationMark = this.add.graphics().setDepth(-2);
+        stationMark.lineStyle(3, 0xc3fff9, 0.8);
+        stationMark.lineBetween(station.x - 17, station.y, station.x + 17, station.y);
+        stationMark.lineBetween(station.x, station.y - 17, station.x, station.y + 17);
       }
 
-      art.lineStyle(5, 0x4fead3, 0.55).strokeRect(3, 3, MAP.world.width - 6, MAP.world.height - 6);
-      art.lineStyle(1, 0xb8fff4, 0.7).strokeRect(9, 9, MAP.world.width - 18, MAP.world.height - 18);
-      art.setScrollFactor(1);
+      const boundary = this.add.graphics().setDepth(-1);
+      boundary.fillStyle(0x4be9e0, 0.08).fillRect(0, 0, 12, height);
+      boundary.fillStyle(0x4be9e0, 0.08).fillRect(width - 12, 0, 12, height);
+      boundary.lineStyle(4, 0x56f3df, 0.65).strokeRect(5, 5, width - 10, height - 10);
+      boundary.lineStyle(1, 0xd1fff7, 0.7).strokeRect(12, 12, width - 24, height - 24);
+      for (let y = 55; y < height - 40; y += 92) {
+        boundary.fillStyle(0x9fffee, 0.65).fillRect(3, y, 14, 3);
+        boundary.fillRect(width - 17, y, 14, 3);
+      }
     }
 
     applySnapshot(snapshot) {
@@ -130,6 +246,7 @@
 
       for (const player of snapshot.players) {
         let avatar = this.avatars.get(player.id);
+        const previousMode = avatar?.data?.mode;
         if (!avatar) {
           avatar = this.createAvatar(player);
           this.avatars.set(player.id, avatar);
@@ -139,7 +256,13 @@
         avatar.targetX = player.x;
         avatar.targetY = player.y;
         avatar.container.setVisible(player.active !== false);
-        if (player.id === playerId) this.localAvatar = avatar;
+        if (player.id === playerId) {
+          this.localAvatar = avatar;
+          if (previousMode && previousMode !== player.mode) {
+            if (player.mode === 'landing') audio.play('landing');
+            else if (previousMode === 'respawning') audio.play('respawn');
+          }
+        }
       }
       if (this.localAvatar) {
         this.cameras.main.startFollow(this.localAvatar.container, true, 0.11, 0.11);
@@ -149,7 +272,7 @@
 
     createAvatar(player) {
       const graphics = this.add.graphics();
-      const name = this.add.text(0, -47, player.name, {
+      const name = this.add.text(0, -66, player.name, {
         fontFamily: 'Segoe UI, Arial, sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -178,6 +301,9 @@
         avatar.container.x += (extrapolatedX - avatar.container.x) * blend;
         avatar.container.y += (extrapolatedY - avatar.container.y) * blend;
         avatar.container.setScale(player.facing < 0 ? -1 : 1, player.mode === 'landing' ? 0.92 : 1);
+        avatar.container.setRotation(player.mode === 'flying'
+          ? clamp(player.vx / 650, -1, 1) * 0.11
+          : player.mode === 'falling' ? clamp(player.vx / 650, -1, 1) * 0.07 : 0);
         avatar.container.setAlpha(player.mode === 'respawning' ? 0.35 + Math.sin(time / 55) * 0.3 : 1);
         avatar.name.setScale(player.facing < 0 ? -1 : 1, 1);
         drawPilot(avatar.graphics, player, time);
@@ -227,87 +353,155 @@
 
   function drawPilot(graphics, player, time) {
     const palette = COLORS[player.character] || COLORS.Nova;
-    const phase = time / (player.mode === 'flying' ? 38 : 115);
-    const bob = player.mode === 'idle' || player.mode === 'victory' ? Math.sin(phase) * 2.4 : 0;
-    const yOffset = player.mode === 'landing' ? 3 : bob;
+    const phase = time / (player.mode === 'flying' ? 46 : 135);
+    const idle = player.mode === 'idle';
+    const flying = player.mode === 'flying';
+    const landing = player.mode === 'landing';
+    const boosting = Boolean(player.boosting);
+    const victory = player.mode === 'victory';
+    const tagging = player.mode === 'tagging';
+    const respawning = player.mode === 'respawning';
+    const bob = idle || victory ? Math.sin(phase) * 2.1 : 0;
+    const yOffset = landing ? 3 : bob;
+    const flyingKick = flying ? Math.sin(time / 55) * 3 : 0;
+    const leftArmY = victory ? -17 : flying ? -13 : landing ? 2 : -4;
+    const rightArmY = victory ? -17 : flying ? -13 : landing ? 2 : -4;
     const g = graphics;
     g.clear();
 
-    if (player.cosmetic === 'nebula-trail' && player.mode === 'flying') {
+    if (player.cosmetic === 'nebula-trail' && (flying || boosting)) {
       for (let index = 0; index < 3; index++) {
+        const trailPulse = Math.sin(time / 80 + index) * 2;
         g.fillStyle(index % 2 ? 0x9b7dff : 0x69e8ff, 0.58 - index * 0.12)
-          .fillCircle(-player.facing * (21 + index * 8), 13 + yOffset, 4 - index);
+          .fillCircle(-player.facing * (21 + index * 8), 13 + yOffset + trailPulse, 4 - index);
       }
     }
 
     if (player.protected) {
       const glow = 0.42 + Math.sin(time / 70) * 0.2;
-      g.lineStyle(2, palette.accent, glow).strokeCircle(0, yOffset, 31 + Math.sin(time / 90) * 2);
-    }
-    if (player.boosting || player.mode === 'flying') {
-      const flame = 18 + Math.sin(time / 22) * 6;
-      const outerFlame = player.cosmetic === 'solar-flare' ? 0xff813d : 0x63fff0;
-      const innerFlame = player.cosmetic === 'solar-flare' ? 0xffdf75 : 0xffdc75;
-      g.fillStyle(outerFlame, 0.92).fillTriangle(-7, 16 + yOffset, 7, 16 + yOffset, 0, flame + 19 + yOffset);
-      g.fillStyle(innerFlame, 0.95).fillTriangle(-3, 18 + yOffset, 3, 18 + yOffset, 0, flame + 12 + yOffset);
-    } else {
-      g.fillStyle(palette.dark, 0.95).fillRoundedRect(-13, 1 + yOffset, 7, 18, 3);
-      g.fillStyle(palette.dark, 0.95).fillRoundedRect(6, 1 + yOffset, 7, 18, 3);
+      g.lineStyle(2, palette.accent, glow).strokeRoundedRect(-21, -48 + yOffset, 42, 78, 18);
+      g.lineStyle(1, 0xe7fff9, glow * 0.58).strokeRoundedRect(-25, -44 + yOffset, 50, 70, 20);
     }
 
-    if (player.mode === 'falling') {
-      g.lineStyle(5, palette.trim, 0.96).lineBetween(-10, -5 + yOffset, -21, -17 + yOffset);
-      g.lineStyle(5, palette.trim, 0.96).lineBetween(10, -5 + yOffset, 21, -17 + yOffset);
-    } else {
-      g.lineStyle(5, palette.trim, 0.96).lineBetween(-10, -4 + yOffset, -18, 7 + yOffset);
-      g.lineStyle(5, palette.trim, 0.96).lineBetween(10, -4 + yOffset, 18, 7 + yOffset);
+    const flameColor = player.cosmetic === 'solar-flare' ? 0xff813d : 0x4fe9dc;
+    if (flying || boosting) {
+      const flame = (boosting ? 29 : 18) + Math.sin(time / (boosting ? 15 : 24)) * (boosting ? 9 : 5);
+      g.fillStyle(flameColor, 0.18).fillRoundedRect(-14, 8 + yOffset, 28, flame + 18, 10);
+      g.fillStyle(flameColor, 0.88)
+        .fillTriangle(-8, 12 + yOffset, 8, 12 + yOffset, 0, flame + 30 + yOffset);
+      g.fillStyle(player.cosmetic === 'solar-flare' ? 0xffdf75 : 0xd7fff7, 0.94)
+        .fillTriangle(-3, 14 + yOffset, 3, 14 + yOffset, 0, flame + 20 + yOffset);
     }
 
-    g.fillStyle(palette.dark, 1).fillRoundedRect(-14, -13 + yOffset, 28, 31, 9);
-    g.fillStyle(palette.suit, 1).fillRoundedRect(-11, -16 + yOffset, 22, 30, 8);
-    g.fillStyle(palette.trim, 0.95).fillRoundedRect(-8, -8 + yOffset, 16, 4, 2);
-    g.fillStyle(palette.dark, 0.98).fillRoundedRect(-8, 10 + yOffset, 6, 15, 3);
-    g.fillStyle(palette.dark, 0.98).fillRoundedRect(2, 10 + yOffset, 6, 15, 3);
-    g.fillStyle(palette.trim, 0.95).fillCircle(-9, 24 + yOffset, 5);
-    g.fillStyle(palette.trim, 0.95).fillCircle(9, 24 + yOffset, 5);
+    // Compact twin thrusters and a hard-shell backpack give each pilot a clear jetpack silhouette.
+    g.fillStyle(0x07121f, 1).fillRoundedRect(-17, -10 + yOffset, 8, 31, 4);
+    g.fillStyle(0x07121f, 1).fillRoundedRect(9, -10 + yOffset, 8, 31, 4);
+    g.fillStyle(palette.dark, 1).fillRoundedRect(-15, -12 + yOffset, 7, 28, 3);
+    g.fillStyle(palette.dark, 1).fillRoundedRect(8, -12 + yOffset, 7, 28, 3);
+    g.fillStyle(palette.accent, 0.85).fillRoundedRect(-13, -7 + yOffset, 3, 11, 1);
+    g.fillStyle(palette.accent, 0.85).fillRoundedRect(10, -7 + yOffset, 3, 11, 1);
+    g.lineStyle(2, palette.trim, 0.7).lineBetween(-14, 12 + yOffset, -8, 12 + yOffset);
+    g.lineStyle(2, palette.trim, 0.7).lineBetween(8, 12 + yOffset, 14, 12 + yOffset);
+
+    // Pose silhouettes shift with server-authoritative game states.
+    const armAngle = landing ? 9 : flying ? 14 : 0;
+    g.lineStyle(8, palette.dark, 1);
+    g.lineBetween(-10, -8 + yOffset, -17, leftArmY + yOffset + armAngle);
+    g.lineBetween(10, -8 + yOffset, 17, rightArmY + yOffset - armAngle);
+    g.lineStyle(5, palette.trim, 0.98);
+    g.lineBetween(-12, -6 + yOffset, -18, leftArmY + yOffset + armAngle);
+    g.lineBetween(12, -6 + yOffset, 18, rightArmY + yOffset - armAngle);
+    g.fillStyle(palette.accent, 1).fillRoundedRect(-21, leftArmY - 3 + yOffset + armAngle, 7, 8, 3);
+    g.fillStyle(palette.accent, 1).fillRoundedRect(14, rightArmY - 3 + yOffset - armAngle, 7, 8, 3);
+    g.fillStyle(palette.trim, 0.96).fillRoundedRect(-11, -15 + yOffset, 22, 34, 8);
+    g.fillStyle(palette.suit, 1).fillRoundedRect(-9, -17 + yOffset, 18, 30, 7);
+    g.fillStyle(palette.dark, 0.92).fillTriangle(-9, -8 + yOffset, -2, -15 + yOffset, -2, 8 + yOffset);
+    g.fillStyle(palette.dark, 0.92).fillTriangle(9, -8 + yOffset, 2, -15 + yOffset, 2, 8 + yOffset);
+    g.fillStyle(palette.trim, 0.94).fillRoundedRect(-5, -12 + yOffset, 10, 4, 2);
+    g.fillStyle(palette.accent, 0.94).fillRoundedRect(-4, -2 + yOffset, 8, 10, 3);
+    g.fillStyle(0xeafffb, 0.76).fillRoundedRect(-2, 0 + yOffset, 4, 3, 1);
+
+    const legSpread = player.mode === 'falling' ? 8 : landing ? 5 : flying ? 4 : 0;
+    const footY = landing ? 25 : 23 + flyingKick;
+    g.lineStyle(7, palette.dark, 1);
+    g.lineBetween(-5, 10 + yOffset, -7 - legSpread, footY - 3 + yOffset);
+    g.lineBetween(5, 10 + yOffset, 7 + legSpread, footY - 3 + yOffset);
+    g.lineStyle(4, palette.trim, 1);
+    g.lineBetween(-5, 11 + yOffset, -7 - legSpread, footY - 4 + yOffset);
+    g.lineBetween(5, 11 + yOffset, 7 + legSpread, footY - 4 + yOffset);
+    g.fillStyle(palette.dark, 1).fillRoundedRect(-13 - legSpread, footY - 5 + yOffset, 10, 7, 3);
+    g.fillStyle(palette.dark, 1).fillRoundedRect(3 + legSpread, footY - 5 + yOffset, 10, 7, 3);
+    g.fillStyle(palette.accent, 0.95).fillRect(-12 - legSpread, footY - 1 + yOffset, 8, 2);
+    g.fillStyle(palette.accent, 0.95).fillRect(4 + legSpread, footY - 1 + yOffset, 8, 2);
 
     if (player.character === 'Pixel') {
-      g.fillStyle(palette.dark, 1).fillRoundedRect(-13, -31 + yOffset, 26, 22, 6);
-      g.fillStyle(palette.suit, 1).fillRoundedRect(-11, -34 + yOffset, 22, 20, 5);
-      g.lineStyle(2, palette.trim, 0.95).lineBetween(0, -34 + yOffset, 0, -41 + yOffset);
-      g.fillStyle(palette.accent, 1).fillCircle(0, -43 + yOffset, 3);
+      // Pixel's squared sensor head and pixel-grid display remain unmistakable at match scale.
+      g.fillStyle(palette.dark, 1).fillRoundedRect(-14, -43 + yOffset, 28, 27, 7);
+      g.fillStyle(palette.suit, 1).fillRoundedRect(-12, -45 + yOffset, 24, 24, 5);
+      g.fillStyle(palette.dark, 1).fillRoundedRect(-9, -39 + yOffset, 18, 12, 3);
+      g.fillStyle(palette.visor, 0.98).fillRoundedRect(-7, -37 + yOffset, 5, 7, 1);
+      g.fillStyle(palette.visor, 0.98).fillRoundedRect(2, -37 + yOffset, 5, 7, 1);
+      g.fillStyle(palette.accent, 1).fillRect(-5, -27 + yOffset, 10, 2);
+      g.lineStyle(2, palette.trim, 0.92).lineBetween(0, -45 + yOffset, 0, -51 + yOffset);
+      g.fillStyle(palette.accent, 1).fillRoundedRect(-4, -54 + yOffset, 8, 5, 2);
+      g.fillStyle(palette.trim, 0.86).fillRect(-15, -34 + yOffset, 3, 10);
+      g.fillStyle(palette.trim, 0.86).fillRect(12, -34 + yOffset, 3, 10);
     } else {
-      g.fillStyle(palette.dark, 1).fillCircle(0, -23 + yOffset, 13);
-      g.fillStyle(palette.suit, 1).fillCircle(0, -25 + yOffset, 12);
-      g.fillStyle(palette.trim, 0.9).fillRoundedRect(-13, -29 + yOffset, 26, 7, 3);
+      const headWidth = player.character === 'Bolt' ? 15 : player.character === 'Aero' ? 13 : 12;
+      g.fillStyle(palette.dark, 1).fillRoundedRect(-headWidth - 2, -43 + yOffset, headWidth * 2 + 4, 27, 11);
+      g.fillStyle(palette.suit, 1).fillRoundedRect(-headWidth, -45 + yOffset, headWidth * 2, 24, 10);
+      g.fillStyle(palette.trim, 0.92).fillRoundedRect(-headWidth - 1, -35 + yOffset, headWidth * 2 + 2, 5, 2);
+      g.fillStyle(palette.dark, 1).fillRoundedRect(-9, -35 + yOffset, 18, 8, 3);
+      g.fillStyle(palette.visor, 0.98).fillRoundedRect(-7, -34 + yOffset, 14, 5, 2);
+      g.fillStyle(0xffffff, 0.7).fillRect(-5, -33 + yOffset, 4, 1);
+
+      if (player.character === 'Nova') {
+        g.fillStyle(palette.accent, 1).fillTriangle(-6, -43 + yOffset, 6, -43 + yOffset, 0, -53 + yOffset);
+        g.lineStyle(2, 0xe6fffb, 0.92).lineBetween(0, -10 + yOffset, 0, -3 + yOffset);
+        g.lineStyle(2, 0xe6fffb, 0.92).lineBetween(-4, -7 + yOffset, 4, -7 + yOffset);
+        g.fillStyle(palette.accent, 0.9).fillTriangle(-11, -4 + yOffset, -17, 7 + yOffset, -9, 3 + yOffset);
+      } else if (player.character === 'Bolt') {
+        g.fillStyle(palette.accent, 1).fillTriangle(-10, -39 + yOffset, -20, -50 + yOffset, -8, -48 + yOffset);
+        g.fillStyle(palette.accent, 1).fillTriangle(10, -39 + yOffset, 20, -50 + yOffset, 8, -48 + yOffset);
+        g.fillStyle(0xfff0a3, 1).fillTriangle(4, -12 + yOffset, -3, -3 + yOffset, 2, -3 + yOffset);
+        g.fillStyle(0xffdc75, 1).fillTriangle(2, -5 + yOffset, 8, -14 + yOffset, 3, -14 + yOffset);
+        g.lineStyle(2, palette.trim, 0.95).lineBetween(-14, -7 + yOffset, -10, -12 + yOffset);
+        g.lineStyle(2, palette.trim, 0.95).lineBetween(14, -7 + yOffset, 10, -12 + yOffset);
+      } else {
+        g.fillStyle(palette.accent, 0.95).fillTriangle(-11, -41 + yOffset, -23, -50 + yOffset, -15, -35 + yOffset);
+        g.fillStyle(palette.accent, 0.95).fillTriangle(11, -41 + yOffset, 23, -50 + yOffset, 15, -35 + yOffset);
+        g.lineStyle(3, palette.trim, 0.95).lineBetween(-6, -11 + yOffset, 0, -6 + yOffset);
+        g.lineStyle(3, palette.trim, 0.95).lineBetween(0, -6 + yOffset, 6, -11 + yOffset);
+        g.fillStyle(palette.dark, 0.95).fillRoundedRect(-15, -19 + yOffset, 30, 4, 2);
+      }
     }
-    g.fillStyle(palette.visor, 0.98).fillRoundedRect(-8, -27 + yOffset, 16, 5, 2);
+
     if (player.cosmetic === 'prism-visor') {
-      g.lineStyle(2, 0xf2a8ff, 0.95).strokeRoundedRect(-9, -28 + yOffset, 18, 7, 3);
+      g.lineStyle(2, 0xf2a8ff, 0.95).strokeRoundedRect(-10, -37 + yOffset, 20, 10, 4);
     }
 
-    if (player.character === 'Nova') {
-      g.lineStyle(2, 0xecfffd, 0.95).lineBetween(0, -4 + yOffset, 0, 4 + yOffset);
-      g.lineStyle(2, 0xecfffd, 0.95).lineBetween(-4, 0 + yOffset, 4, 0 + yOffset);
-    } else if (player.character === 'Bolt') {
-      g.fillStyle(palette.accent, 1).fillTriangle(3, -5 + yOffset, 10, -5 + yOffset, 2, 5 + yOffset);
-      g.fillStyle(palette.trim, 1).fillTriangle(1, 0 + yOffset, 8, 0 + yOffset, 0, 8 + yOffset);
-    } else if (player.character === 'Aero') {
-      g.lineStyle(2, palette.trim, 0.95).lineBetween(-8, 3 + yOffset, 0, 0 + yOffset);
-      g.lineStyle(2, palette.trim, 0.95).lineBetween(0, 0 + yOffset, 8, 3 + yOffset);
-    } else {
-      g.fillStyle(palette.accent, 1).fillRect(-3, -3 + yOffset, 6, 6);
-    }
-
-    if (player.mode === 'tagging') {
-      g.lineStyle(7, palette.trim, 1).lineBetween(10, -4 + yOffset, 25, -5 + yOffset);
-      g.lineStyle(3, 0xffffff, 0.95).strokeCircle(31, -5 + yOffset, 7 + Math.sin(time / 18) * 2);
-    } else if (player.mode === 'victory') {
-      g.lineStyle(5, palette.trim, 0.98).lineBetween(-10, -5 + yOffset, -17, -19 + yOffset);
-      g.lineStyle(5, palette.trim, 0.98).lineBetween(10, -5 + yOffset, 17, -19 + yOffset);
-      g.fillStyle(0xffdf74, 0.85).fillStar(0, -48 + yOffset, 5, 4, 10);
-    } else if (player.mode === 'respawning') {
-      g.lineStyle(2, 0xffffff, 0.85).strokeCircle(0, yOffset, 34 + Math.sin(time / 25) * 4);
+    if (tagging) {
+      const pulse = 9 + Math.sin(time / 20) * 3;
+      g.lineStyle(6, palette.trim, 1).lineBetween(12, -4 + yOffset, 25, -5 + yOffset);
+      g.lineStyle(3, 0xffffff, 0.98).strokeCircle(30, -5 + yOffset, pulse);
+      g.lineStyle(2, palette.accent, 0.65).strokeCircle(30, -5 + yOffset, pulse + 7);
+    } else if (victory) {
+      g.lineStyle(7, palette.dark, 1);
+      g.lineBetween(-11, -9 + yOffset, -19, -23 + yOffset);
+      g.lineBetween(11, -9 + yOffset, 19, -23 + yOffset);
+      g.lineStyle(4, palette.trim, 1);
+      g.lineBetween(-12, -10 + yOffset, -20, -24 + yOffset);
+      g.lineBetween(12, -10 + yOffset, 20, -24 + yOffset);
+      const sparkle = 0.72 + Math.sin(time / 75) * 0.2;
+      g.fillStyle(0xffdf74, sparkle).fillStar(0, -53 + yOffset, 5, 4, 10);
+    } else if (respawning) {
+      const ringSize = 31 + Math.sin(time / 32) * 5;
+      g.lineStyle(3, palette.accent, 0.85).strokeCircle(0, yOffset, ringSize);
+      g.lineStyle(1, 0xe4ffff, 0.72).strokeCircle(0, yOffset, ringSize + 7);
+      g.fillStyle(palette.accent, 0.2).fillCircle(0, yOffset, 22);
+    } else if (boosting) {
+      g.fillStyle(0xffedaa, 0.95).fillTriangle(-4, 12 + yOffset, 4, 12 + yOffset, 0, 41 + yOffset);
+      g.fillStyle(palette.accent, 0.82).fillTriangle(-2, 13 + yOffset, 2, 13 + yOffset, 0, 34 + yOffset);
     }
   }
 
@@ -315,6 +509,8 @@
     roomState = initialRoom;
     playerId = String(currentPlayerId || initialRoom.playerId || '');
     active = true;
+    lastAudiblePhase = null;
+    lastCountdown = null;
     document.body.classList.add('game-active');
     const screen = document.querySelector('#gameScreen');
     screen.classList.remove('hidden');
@@ -382,8 +578,13 @@
     if (event.type === 'tag-hit') {
       showNotice(`${event.attackerName} tagged ${event.targetName}!`, false);
       scene?.showTagEffect(event);
+      if (event.attackerId === playerId) audio.play('tag-hit');
+      else if (event.targetId === playerId) audio.play('tagged');
     } else if (event.type === 'tag-missed') {
-      if (event.playerId === playerId) showNotice('Tag pulse missed — line up your next shot.', false);
+      if (event.playerId === playerId) {
+        audio.play('tag-miss');
+        showNotice('Tag pulse missed — line up your next shot.', false);
+      }
     } else if (event.type === 'phase' && event.phase === 'playing') {
       showNotice('Launch! Tag opponents and keep an eye on your fuel.', false);
     } else if (event.type === 'phase' && event.phase === 'completed') {
@@ -405,13 +606,21 @@
 
   function setPhase(snapshot) {
     const phase = snapshot.phase || 'countdown';
+    const countdown = Math.max(1, snapshot.countdown || 1);
+    if (phase === 'countdown' && countdown !== lastCountdown) {
+      audio.play('countdown', countdown <= 1);
+    } else if (phase === 'playing' && lastAudiblePhase === 'countdown') {
+      audio.play('launch');
+    }
+    lastAudiblePhase = phase;
+    lastCountdown = phase === 'countdown' ? countdown : null;
     document.querySelector('#gamePhaseLabel').textContent = phase === 'playing'
       ? 'ENERGY TAG'
       : phase === 'completed' ? 'FINAL RESULTS' : 'COUNTDOWN';
     const overlay = document.querySelector('#countdownOverlay');
     const value = document.querySelector('#countdownValue');
     overlay.classList.toggle('hidden', phase !== 'countdown');
-    value.textContent = String(Math.max(1, snapshot.countdown || 1));
+    value.textContent = String(countdown);
     if (phase === 'completed') showResults(snapshot);
   }
 
@@ -470,6 +679,7 @@
     document.querySelector('#gameLeaveButton').disabled = true;
     document.querySelector('#countdownOverlay').classList.add('hidden');
     const overlay = document.querySelector('#resultsOverlay');
+    const firstDisplay = overlay.classList.contains('hidden');
     const list = document.querySelector('#gameResults');
     const results = [...(result.results || [])].sort((a, b) => a.place - b.place || b.score - a.score);
     list.replaceChildren(...results.map(entry => {
@@ -494,11 +704,18 @@
     document.querySelector('#resultsTitle').textContent = winner
       ? `${winner.name} takes the crown`
       : 'Match results';
+    if (firstDisplay) audio.play(ownResult?.place === 1 ? 'victory' : 'defeat');
     overlay.classList.remove('hidden');
   }
 
   function setInputState(next) {
+    const previous = { ...input };
     for (const key of Object.keys(input)) input[key] = Boolean(next[key]);
+    if (input.thrust !== previous.thrust) audio.setThruster(input.thrust);
+    if (!active || latestSnapshot?.phase !== 'playing') return;
+    if (input.jump && !previous.jump) audio.play('jump');
+    if (input.boost && !previous.boost) audio.play('boost');
+    if (input.tag && !previous.tag) audio.play('tag-send');
   }
 
   function sendInputIfChanged() {
@@ -515,12 +732,20 @@
   function releaseInput() {
     const hadInput = Object.values(input).some(Boolean);
     activePointers.clear();
+    joystick.pointerId = null;
+    joystick.x = 0;
+    joystick.y = 0;
+    const knob = document.querySelector('#joystickKnob');
+    if (knob) knob.style.transform = 'translate(0, 0)';
     setInputState({});
     if (hadInput && socket?.connected) socket.emit('jetfight:game:input', input);
   }
 
   function bindTouchControls() {
+    if (touchControlsBound) return;
+    touchControlsBound = true;
     const controls = document.querySelector('#touchControls');
+    bindJoystick();
     controls.querySelectorAll('[data-control]').forEach(button => {
       const control = button.dataset.control;
       const releasePointer = event => {
@@ -540,9 +765,53 @@
     });
   }
 
+  function bindJoystick() {
+    const pad = document.querySelector('#moveJoystick');
+    const knob = document.querySelector('#joystickKnob');
+    const move = event => {
+      if (joystick.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      const bounds = pad.getBoundingClientRect();
+      const radius = Math.max(1, Math.min(bounds.width, bounds.height) * 0.35);
+      const offsetX = event.clientX - (bounds.left + bounds.width / 2);
+      const offsetY = event.clientY - (bounds.top + bounds.height / 2);
+      const distance = Math.hypot(offsetX, offsetY);
+      const scale = distance > radius ? radius / distance : 1;
+      const x = offsetX * scale;
+      const y = offsetY * scale;
+      joystick.x = x / radius;
+      joystick.y = y / radius;
+      knob.style.transform = `translate(${x}px, ${y}px)`;
+      updateTouchInput();
+    };
+    const release = event => {
+      if (joystick.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      joystick.pointerId = null;
+      joystick.x = 0;
+      joystick.y = 0;
+      knob.style.transform = 'translate(0, 0)';
+      updateTouchInput();
+    };
+    pad.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      if (joystick.pointerId !== null) return;
+      joystick.pointerId = event.pointerId;
+      if (pad.setPointerCapture) pad.setPointerCapture(event.pointerId);
+      move(event);
+    });
+    pad.addEventListener('pointermove', move);
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
+    pad.addEventListener('lostpointercapture', release);
+  }
+
   function updateTouchInput() {
     const touchState = emptyInput();
     for (const control of activePointers.values()) touchState[control] = true;
+    touchState.left ||= joystick.x < -0.24;
+    touchState.right ||= joystick.x > 0.24;
+    touchState.thrust ||= joystick.y < -0.42;
     if (scene?.keys && active && latestSnapshot?.phase === 'playing') {
       const keys = scene.keys;
       touchState.left ||= keys.a.isDown || keys.left.isDown;
@@ -616,6 +885,31 @@
     document.querySelector('#gameSettingsButton').setAttribute('aria-expanded', 'false');
   });
   document.querySelector('#graphicsQuality').addEventListener('change', event => setQuality(event.target.value));
+  const soundToggle = document.querySelector('#soundToggle');
+  const soundVolume = document.querySelector('#sfxVolume');
+  const soundVolumeValue = document.querySelector('#sfxVolumeValue');
+  soundToggle.addEventListener('click', () => {
+    const muted = audio.toggleMuted();
+    soundToggle.textContent = muted ? 'Enable sound effects' : 'Mute sound effects';
+    soundToggle.setAttribute('aria-pressed', String(muted));
+  });
+  soundVolume.addEventListener('input', () => {
+    const value = Number(soundVolume.value);
+    audio.setVolume(value);
+    soundVolumeValue.textContent = `${Math.round(value * 100)}%`;
+  });
+  document.addEventListener('pointerdown', audio.unlock, { once: true, passive: true });
+  document.addEventListener('keydown', audio.unlock, { once: true });
+  document.addEventListener('click', event => {
+    if (event.target.closest('.character-card, #readyButton, #startButton, #saveSettingsButton')) {
+      audio.play('ui');
+    }
+  });
+  if (!audio.isAvailable()) {
+    soundToggle.disabled = true;
+    soundVolume.disabled = true;
+    soundVolumeValue.textContent = 'Unavailable';
+  }
   document.querySelector('#resultsExitButton').addEventListener('click', () => {
     window.location.assign('/');
   });
